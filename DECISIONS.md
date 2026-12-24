@@ -43,3 +43,9 @@ Why things are the way they are. Newest at the end.
 **20. Videos are not in the backup.** They would make the file hundreds of megabytes. Results, sessions and tests are in it.
 
 **21. "Goal kick" is the goalkeeper's kick** from the goal area, not a shot at goal. Decided by Pawel on 24 December 2026.
+
+**22. Volleyball has five techniques.** Float serve, jump serve, forearm pass, overhead set and spike. Pawel asked for volleyball techniques such as the serve; the other three are the core skills besides it. Jump serve and spike share one file, because everything from the run-up on is the same movement.
+
+**23. The forearm pass uses the marked moment as it is.** A good pass is calm, so there is no fastest or highest point the app could find by itself.
+
+**24. Arms at the ball may be a little bent.** Measured players hit serves and spikes with 120 to 146° at the elbow, so 130° and more gets full points, also in the float serve (148° before).

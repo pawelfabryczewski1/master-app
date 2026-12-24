@@ -29,20 +29,23 @@ export function Figure({ poses, range, className = '' }: { poses: Pose[]; range?
   }, [from, to, calm]);
 
   // The frame holds everything the body does; the ball may fly out of it.
-  const xs = Array.from({ length: 9 }, (_, i) => bodyAt(poses, from + ((to - from) * i) / 8)).flatMap((b) => Object.entries(b).filter(([k]) => k !== 'ball').map(([, p]) => p.x));
+  const points = Array.from({ length: 9 }, (_, i) => bodyAt(poses, from + ((to - from) * i) / 8)).flatMap((b) => Object.entries(b).filter(([k]) => k !== 'ball').map(([, p]) => p));
+  const xs = points.map((p) => p.x);
+  // Taller only for jumps, so all other figures keep their size.
+  const top = Math.max(1.45, ...points.map((p) => p.y + 0.12)) * SCALE;
   const [x0, x1] = [Math.min(...xs) - 0.25, Math.max(...xs) + 0.35];
   const b = bodyAt(poses, t);
   const P = (p: Pt) => `${(p.x * SCALE).toFixed(1)},${(-p.y * SCALE).toFixed(1)}`;
-  const part = (who: 'main' | 'other', list: string[]) => list.map((k) => P(b[`${who}.${k}` as 'main.hip'])).join(' ');
+  const line = (who: 'main' | 'other', list: string[]) => list.map((k) => P(b[`${who}.${k}` as 'main.hip'])).join(' ');
   return (
-    <svg ref={box} viewBox={`${x0 * SCALE} -145 ${(x1 - x0) * SCALE} 152`} role="img" aria-label={w.train.demo} className={`w-full rounded-2xl bg-surface-2 ${className}`}>
+    <svg ref={box} viewBox={`${x0 * SCALE} ${-top} ${(x1 - x0) * SCALE} ${top + 7}`} role="img" aria-label={w.train.demo} className={`w-full rounded-2xl bg-surface-2 ${className}`}>
       <line x1={x0 * SCALE} x2={x1 * SCALE} y1="1" y2="1" stroke="var(--color-floor)" strokeWidth="2" />
       <g fill="none" strokeLinecap="round" strokeLinejoin="round">
         {LINES.map(([who]) => (
           <g key={who} stroke={who === 'main' ? 'var(--color-accent)' : 'var(--color-figure)'} strokeWidth="5" opacity={who === 'main' ? 1 : 0.55}>
-            <polyline points={part(who as 'main', ['shoulder', 'elbow', 'wrist'])} />
-            <polyline points={part(who as 'main', ['hip', 'knee', 'ankle'])} />
-            <polyline points={part(who as 'main', ['ankle', 'heel', 'toe', 'ankle'])} strokeWidth="3" />
+            <polyline points={line(who as 'main', ['shoulder', 'elbow', 'wrist'])} />
+            <polyline points={line(who as 'main', ['hip', 'knee', 'ankle'])} />
+            <polyline points={line(who as 'main', ['ankle', 'heel', 'toe', 'ankle'])} strokeWidth="3" />
           </g>
         ))}
         <line x1={b['main.shoulder'].x * SCALE} y1={-b['main.shoulder'].y * SCALE} x2={b['main.hip'].x * SCALE} y2={-b['main.hip'].y * SCALE} stroke="var(--color-figure)" strokeWidth="7" />

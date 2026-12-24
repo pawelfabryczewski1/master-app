@@ -177,6 +177,24 @@ export class Motion {
     const r = this.most((t) => -value(t), from, to);
     return r && { t: r.t, value: -r.value };
   }
+  /** Height of the higher hand. One hidden behind the body doesn't count. */
+  topHand(t: number): number {
+    const seen = (['main', 'other'] as const).flatMap((who) => { try { return [this.at(`${who}.wrist`, t).y]; } catch (e) { if (e instanceof Unseen) return []; throw e; } });
+    if (!seen.length) throw new Unseen('wrist');
+    return Math.max(...seen);
+  }
+  /** Both feet are off the ground. Small hops and raised heels don't count. */
+  inAir = (t: number) => Math.min(this.at('main.toe', t).y, this.at('other.toe', t).y) > 0.045 * this.height;
+  /** The last picture on the ground before a jump that is under way at `air`. */
+  takeoff = (air: number, back: number) => this.times.findLast((t) => t < air && t >= air - back && !this.inAir(t));
+  /** The first picture on the ground after it. */
+  landing = (air: number, on: number) => this.times.find((t) => t > air && t <= air + on && !this.inAir(t));
+  /** Straight arm from shoulder to hand: 0 = down, 90 = forward, below 0 = behind the body. */
+  armAngle(who: 'main' | 'other', t: number): number {
+    const [s, h] = [this.at(`${who}.shoulder`, t), this.at(`${who}.wrist`, t)];
+    return deg(Math.atan2(h.x - s.x, s.y - h.y));
+  }
+
   /** Going back from a time: the first picture from which a foot stands still until then. */
   planted(who: 'main' | 'other', until: number, back: number): number | undefined {
     const still = (t: number) => this.speed(`${who}.ankle`, t) < 1.6;

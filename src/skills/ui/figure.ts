@@ -11,6 +11,8 @@ export interface Pose {
   foot: number;
   /** Heel off the ground. */
   lift?: number;
+  /** In the air: where the hip is. Then no foot stands, and `on` and `foot` don't count. */
+  air?: [number, number];
   back: number;
   main: [number, number];
   other: [number, number];
@@ -75,6 +77,11 @@ export function bodyAt(poses: Pose[], t: number): Body {
     main: pair('main'), other: pair('other'), mainArm: pair('mainArm'), otherArm: pair('otherArm'),
     ball: [a.ball[0] + (b.ball[0] - a.ball[0]) * f, a.ball[1] + (b.ball[1] - a.ball[1]) * f],
   };
+  if (a.air || b.air) {
+    // The hip flies on a curve; only a foot that stands in both poses is flat.
+    const hip = (p: Pose): Pt => (p.air ? { x: p.air[0], y: p.air[1] } : hipOf(p, p.on, p.foot));
+    return build(free, { x: curve((p) => hip(p).x), y: curve((p) => hip(p).y) });
+  }
   if (a.on === b.on && a.foot === b.foot) return build(free, hipOf(free, a.on, a.foot), a.on);
   const [h1, h2] = [hipOf(a, a.on, a.foot), hipOf(b, b.on, b.foot)];
   return build(free, { x: h1.x + (h2.x - h1.x) * f, y: h1.y + (h2.y - h1.y) * f });
