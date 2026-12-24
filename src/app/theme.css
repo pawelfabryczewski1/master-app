@@ -1,0 +1,11 @@
+/* The app's own display font: Space Grotesk 700, SIL OFL, latin subset (see ASSETS.md). */
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./fonts/space-grotesk-700-latin.woff2') format('woff2');
+}
+@theme {
+  --font-display: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}

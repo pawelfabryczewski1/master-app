@@ -1,0 +1,69 @@
+name: Test and deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # A throwaway PostgreSQL for the user access security tests (tests/accessDb.test.ts).
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      # The app's Supabase key ends up in the public site, so it must be the publishable (anon) key.
+      # The check reads the variable only inside this condition, so a secret key is never printed here.
+      - name: Refuse a secret Supabase key
+        if: ${{ startsWith(vars.SUPABASE_ANON_KEY, 'sb_secret_') }}
+        run: |
+          echo "::error::The SUPABASE_ANON_KEY variable holds a Supabase SECRET key. Delete that key in Supabase (Settings → API Keys) and set the variable to the publishable key (sb_publishable_...)."
+          exit 1
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+        env:
+          TEST_PG: postgres://postgres:postgres@localhost:5432/postgres
+      - run: npm run build
+        env:
+          BASE_PATH: /${{ github.event.repository.name }}/
+          # User accounts (docs/SETUP-accounts.md). Off until ACCOUNTS_ENABLED is 'true'; the app then works without sign-in.
+          VITE_SUPABASE_URL: ${{ vars.ACCOUNTS_ENABLED == 'true' && vars.SUPABASE_PROJECT_REF != '' && format('https://{0}.supabase.co', vars.SUPABASE_PROJECT_REF) || '' }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.ACCOUNTS_ENABLED == 'true' && vars.SUPABASE_ANON_KEY || '' }}
+      # AirPlay sends a video to a TV only if it has a sound track (docs/TV.md).
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg
+      - run: scripts/tv-sound.sh dist
+      # GitHub Pages has no SPA routing: serve index.html for unknown paths.
+      - run: cp dist/index.html dist/404.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,6 +1,34 @@
 # MasterApp
 
-Master your sport, one skill at a time.
+Master your sport, one skill at a time. A phone-first web app that works offline and can be added to the home screen.
 
-A web app that installs on the iPhone home screen and works offline. This repository holds a general base
-(`src/core`) that any app can use, and what makes it MasterApp (`src/app`). The sports content comes later.
+This repository is also a **base for further apps**: everything general is in `src/core`, everything that makes it MasterApp is in `src/app`. There is no sports content yet. It comes as modules.
+
+- App: https://pawelfabryczewski1.github.io/master-app/
+- TV page: https://pawelfabryczewski1.github.io/master-app/tv/
+
+## Start
+```
+npm ci
+npm run dev      # http://localhost:5173, with a small sample module that is never published
+npm test         # rules, data, themes, TV, accounts
+npm run build    # app and TV page into dist/
+```
+The database tests need PostgreSQL: `TEST_PG=postgres://user:password@localhost:5432/postgres npm test`. Without it they are skipped here; GitHub always runs them.
+
+## Where things are
+| Folder | What |
+|---|---|
+| `src/core` | The base: start, navigation, Today, Settings, themes, data, backup, TV, accounts. Knows no app name and no sport; a test stops the build otherwise |
+| `src/app` | This app: name, logo, texts, list of modules |
+| `dev/testModule.tsx` | A sample module that uses every connection. Copy it to begin a real one |
+| `supabase` | Accounts: database rules and one server function. Not in use until accounts are switched on |
+| `tests` | Automated tests |
+
+## Read next
+- [docs/MODULES.md](docs/MODULES.md): add content
+- [docs/NEW-APP.md](docs/NEW-APP.md): make another app from this one
+- [docs/SETUP-accounts.md](docs/SETUP-accounts.md): switch on accounts
+- [docs/TV.md](docs/TV.md): AirPlay, mirroring and the TV page
+- [docs/TEST-iphone.md](docs/TEST-iphone.md): what to check on a real phone and TV
+- [DECISIONS.md](DECISIONS.md): why things are the way they are

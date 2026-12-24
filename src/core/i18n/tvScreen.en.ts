@@ -1,0 +1,21 @@
+// The page on the TV. Kept apart, so the TV loads only these words. What a module shows comes from the phone.
+export const tvScreenEn = (app: string) => ({
+  pairTitle: 'Connect your phone',
+  pairSteps: [`Open ${app} on your phone.`, 'Open Settings, TV and AirPlay, then TV screen and remote.', 'Type this code:'],
+  newCode: 'New code',
+  fullScreen: 'Full screen',
+  sound: 'Turn on sound',
+  noNetwork: 'No connection. Check the TV\'s internet.',
+  localOnly: `This copy of ${app} connects only within this browser.`,
+  connectedTitle: 'Connected',
+  connectedBody: 'Choose something on your phone. It appears here.',
+  readyBody: 'Start it on your phone.',
+  lost: 'Waiting for your phone. Everything is safe there.',
+  outdated: 'This page is older than the app on your phone. Reload it.',
+  soundHint: 'Press OK on the remote to turn on sound here',
+  paused: 'Paused',
+  next: 'Next',
+  progress: 'Progress',
+  finished: 'Finished',
+  remaining: (min: number) => (min < 1 ? 'Less than a minute left' : `About ${min} min left`),
+});

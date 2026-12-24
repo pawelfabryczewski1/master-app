@@ -1,0 +1,33 @@
+# Decisions
+
+Why things are the way they are. Newest at the end.
+
+**1. A repository of its own, taken from LevelApp.** General parts were copied and adapted from `my-fitness-app` at commit `892838f`. Nothing there was changed, and the two share no code at run time. A shared package would tie two apps together before the common part has settled; the third app is the moment to decide again.
+
+**2. `src/core` and `src/app`.** `app` may use `core`, never the other way. Core reads the configuration through `config()`. `tests/structure.test.ts` stops the build when core imports from `app`, names an app, or uses a word from a sport or a gym. "Coach" is allowed: it is one of the five built-in roles, and an app can rename it.
+
+**3. Content is a module.** One object adds tabs, screens, Today cards, settings, permissions, tables and TV scenes. The sample module in `dev/` proves it in tests and is only loaded by `npm run dev`.
+
+**4. The app's id is in front of every stored name.** All apps on `pawelfabryczewski1.github.io` share one browser storage. Settings, databases, caches, the TV channel and the sign-in are named after the id. Only two files of core may touch the browser's storage directly; a test checks it.
+
+**5. Each module has its own database.** So a module can change its tables without touching others. The backup reads all of them by itself.
+
+**6. Backup: one file, all or nothing.** It carries the app's id; files of other apps and newer versions are refused with a clear message. If one part can't be written, everything goes back to how it was.
+
+**7. Deleting marks a record.** Every delete can be undone. `purge()` removes for good after 30 days.
+
+**8. Fourteen themes.** LevelApp's four themes that belong to its Today styles stayed there. Colour names are neutral (`info`, `notice`, `done`). Every pair passes WCAG AA, tested. The colours follow the look of Today until someone picks a theme; a picked theme always wins.
+
+**9. One card on Today.** The most important thing first: unfinished, planned, done, day off, suggestion. With no module it is a friendly empty page, without invented content.
+
+**10. TV scenes are general.** A module describes what to show (heading, picture, countdown, next, progress), and the same drawing is used by the TV page, the big-screen view and the remote.
+
+**11. Phone and TV need a server to meet.** Browsers on two devices can't find each other alone. Until there is a Supabase project, the TV page works in a second window on the same computer, and the app says so. Mirroring works without it.
+
+**12. Accounts are complete, but off.** No Supabase project exists yet. The build has no server address, so there is no sign-in, no Account and no Administration. The server workflow does nothing until its variables are set, and it only runs by hand.
+
+**13. General permissions.** `content.*`, `media.*`, `personal.use`, `users.*`, `system.*`, `reports.*`. Modules add their own, in the app and with `add_permission()` in the database.
+
+**14. English now, ready for Polish.** All visible text is in language files; a test looks for text in the screens. A language shows up in Settings when both the base and the app have it.
+
+**15. No LevelApp branding.** The name is a plain wordmark in `src/app/brand.ts` until a logo is chosen. The intro has a drawn animation and no video.
