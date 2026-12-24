@@ -12,8 +12,10 @@ import type { Vec } from '../analysis/motion';
 import type { Track } from '../analysis/track';
 import { w } from '../texts';
 import type { Technique } from '../types';
-import { BigScore, Card, LevelTag, Meter, Page, label, primary, secondary } from '../ui/bits';
+import { BigScore, Card, LevelTag, Meter, Page, Ring, label, primary, secondary } from '../ui/bits';
 import { drawBody, Replay, type ReplayHandle, type Spot } from '../ui/Replay';
+import { ScoreShape } from '../ui/ScoreShape';
+import { drawable } from '../ui/shape';
 import { useSkill, type SkillData } from '../useSkill';
 import { when } from './FilmTab';
 
@@ -129,6 +131,7 @@ function Report({ data, clip, blob, track, onRedo }: { data: SkillData; clip: Cl
   const others = data.clips.filter((x) => x.id !== clip.id && x.status === 'done');
   const focus = tech.parts.find((p) => p.id === a.focus);
   const worst = a.checks.filter((x) => x.part === a.focus).sort((x, y) => x.score - y.score)[0];
+  const shape = data.person?.scoreView === 'shape' && drawable(tech.parts.length);
   const strong = a.focus !== undefined && a.parts[a.focus] >= 85;
   const moments = useMemo(() => [{ id: 'hit', label: c.hit }, ...(tech.motion?.moments ?? [])].filter((m) => a.moments[m.id] !== undefined).sort((x, y) => a.moments[x.id] - a.moments[y.id]), [a, tech]);
   const [picked, setPicked] = useState('hit');
@@ -157,14 +160,19 @@ function Report({ data, clip, blob, track, onRedo }: { data: SkillData; clip: Cl
   return (
     <Page back={tech.name} backTo={pathOf(clip.key, 'film')} title={when(clip.createdAt)}>
       {a.problem ? <Card><p role="alert" className="text-lg font-bold">{c.problem[a.problem][0]}</p><p className="mt-1 text-muted">{c.problem[a.problem][1]} {c.problemSelf}</p>{onRedo && <button type="button" onClick={onRedo} className={`${secondary} mt-3`}>{c.again_}</button>}</Card> : null}
-      {a.total !== undefined ? <BigScore score={a.total} /> : !a.problem && <p className="text-lg font-semibold">{c.noScore}</p>}
+      {a.total !== undefined ? shape ? <Card><ScoreShape parts={tech.parts} scores={a.parts} total={a.total} focus={a.focus} /><p className="mt-1 text-center"><LevelTag score={a.total} /></p></Card> : <BigScore score={a.total} /> : !a.problem && <p className="text-lg font-semibold">{c.noScore}</p>}
       {a.hint && <p className="rounded-2xl bg-surface p-3 text-sm"><strong className="text-notice">! </strong>{c.hint[a.hint]}</p>}
 
       {focus && a.total !== undefined && (
         <Card>
           <p className={label}>{c.first}</p>
-          <h2 className="mt-1 text-xl font-bold">{focus.name}</h2>
-          <p className="mt-1">{strong ? c.allStrong : worst && words(tech, worst) || focus.about}</p>
+          <div className={shape ? 'mt-2 flex gap-4' : 'mt-1'}>
+            {shape && <Ring score={a.parts[focus.id]} />}
+            <div className="min-w-0 flex-1">
+              <h2 className="flex gap-3 text-xl font-bold"><span className="min-w-0 flex-1 break-words">{focus.name}</span>{shape && <span className="tabular-nums">{a.parts[focus.id]}</span>}</h2>
+              <p className="mt-1">{strong ? c.allStrong : worst && words(tech, worst) || focus.about}</p>
+            </div>
+          </div>
           <Link to={pathOf(clip.key, 'train')} className={`${primary} mt-4`}>{c.trainThis}</Link>
         </Card>
       )}
@@ -192,7 +200,7 @@ function Report({ data, clip, blob, track, onRedo }: { data: SkillData; clip: Cl
             return (
               <Card key={p.id}>
                 <div className="flex items-baseline gap-3"><h3 className="flex-1 text-lg font-bold">{p.name}</h3>{score !== undefined ? <><LevelTag score={score} /><span className="font-display text-2xl font-bold tabular-nums">{score}</span></> : <span className="text-sm text-muted">{c.notJudged}</span>}</div>
-                {score !== undefined && <div className="mt-2"><Meter score={score} /></div>}
+                {score !== undefined && !shape && <div className="mt-2"><Meter score={score} /></div>}
                 <ul className="mt-3 space-y-3">
                   {mine.map((x) => { const m = tech.motion!.measures.find((q) => q.id === x.id)!; return (
                     <li key={x.id}><p className="flex justify-between gap-3 text-sm text-muted"><span>{m.label}</span><span className="shrink-0 font-semibold text-text tabular-nums">{format(x.value!, m.unit)}</span></p><p>{m[x.side]}</p></li>

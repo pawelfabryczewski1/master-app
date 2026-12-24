@@ -15,7 +15,9 @@ export const TABLES: TablesVersion[] = [{
   stores: { person: 'id', skills: 'id', clips: 'id, updatedAt', tracks: 'id', videos: 'id', sessions: 'id, updatedAt', results: 'id, updatedAt', own: 'id' },
 }];
 
-export interface Person extends Stored { heightCm: number }
+/** How the scores of the parts are shown. */
+export type ScoreView = 'bars' | 'shape';
+export interface Person extends Stored { heightCm: number; /** Bars when not chosen. */ scoreView?: ScoreView }
 /** One technique someone trains. `key` is sport/technique. */
 export interface Skill extends Stored { key: string; side: 'left' | 'right'; aim?: string; /** Days of the week, 0 = Sunday. */ days: number[] }
 export interface Clip extends Stored {

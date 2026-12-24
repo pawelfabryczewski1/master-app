@@ -36,6 +36,10 @@ export function LevelTag({ score }: { score: number }) {
 export function Meter({ score }: { score: number }) {
   return <div aria-hidden className="h-2 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full" style={{ width: `${score}%`, background: MARK[levelOf(score)] }} /></div>;
 }
+/** One score as a ring. Decoration: the number stands next to it. */
+export function Ring({ score }: { score: number }) {
+  return <svg aria-hidden viewBox="0 0 40 40" className="size-12 shrink-0 -rotate-90" fill="none" strokeWidth={4.5}><circle cx={20} cy={20} r={17} stroke="var(--color-line)" /><circle cx={20} cy={20} r={17} pathLength={100} strokeDasharray={`${score} 100`} stroke={MARK[levelOf(score)]} /></svg>;
+}
 export function BigScore({ score }: { score: number }) {
   return (
     <div className="flex items-center gap-4">

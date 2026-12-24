@@ -6,9 +6,10 @@ import { t } from '../core/i18n';
 import { EmptyState } from '../core/ui/EmptyState';
 import { Icon, type IconName } from '../core/ui/Icon';
 import { ConfirmDialog } from '../core/ui/Sheet';
+import { Choice } from '../core/ui/controls';
 import { Stepper } from '../core/ui/Stepper';
 import { toast } from '../core/ui/toastStore';
-import { dropVideos, pathOf, people, person, skills, videoRoom } from './data';
+import { dropVideos, pathOf, people, person, skills, videoRoom, type ScoreView } from './data';
 import { latestResult, sameDay, weekStart, type SkillState } from './plan';
 import { w } from './texts';
 import { Meter } from './ui/bits';
@@ -90,6 +91,7 @@ export function TrainingSettings() {
   return (
     <div className="space-y-3 px-4">
       {p && <Stepper label={w.setup.height} value={p.heightCm} min={100} max={230} format={w.setup.cm} onChange={(heightCm) => void people.update(p.id, { heightCm })} />}
+      {p && <div><Choice<ScoreView> label={w.settings.scores} value={p.scoreView ?? 'bars'} options={[['bars', w.settings.scoreViews.bars], ['shape', w.settings.scoreViews.shape]]} onChange={(scoreView) => void people.update(p.id, { scoreView })} /><p className="mt-1 text-sm text-muted">{w.settings.scoresHelp}</p></div>}
       <p className="text-sm text-muted">{room && w.settings.videos(room.count, size(room.bytes))} {w.film.private}</p>
       {!!room?.count && <><button type="button" className={btn} onClick={() => setAsking(30)}>{w.settings.drop}</button><button type="button" className={btn} onClick={() => setAsking(0)}>{w.settings.dropAll}</button></>}
       {asking !== undefined && <ConfirmDialog title={w.settings.dropTitle} body={w.settings.dropText} confirmLabel={t.ui.delete} onCancel={() => setAsking(undefined)} onConfirm={() => void drop()} />}
