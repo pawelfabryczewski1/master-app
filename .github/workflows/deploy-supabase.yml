@@ -1,0 +1,119 @@
+name: Deploy accounts to Supabase
+
+# Runs only when started by hand, and only with ACCOUNTS_ENABLED set to 'true' (docs/SETUP-accounts.md).
+
+# Needs (Settings → Secrets and variables → Actions):
+#   secret   SUPABASE_ACCESS_TOKEN  (supabase.com → Account → Access tokens)
+#   variable SUPABASE_PROJECT_REF   (the id in your project's URL: https://<ref>.supabase.co)
+#   variable ACCOUNTS_ENABLED       ('true' turns accounts on)
+#   variable SUPER_ADMIN_EMAIL      (the first Super Admin; invited once)
+#   variable SUPABASE_ANON_KEY      (Project Settings → API → anon / publishable key; also used by the Pages build)
+#   variable PASSWORD_MIN_LENGTH    (default 10)    variable PASSWORD_RULE (default lower_upper_digits)
+#   secrets  SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_SENDER (email sending; Supabase's built-in sender is for testing only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: ${{ vars.SUPABASE_PROJECT_REF != '' && vars.ACCOUNTS_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      # Tables, functions and policies. The files are idempotent, so it is safe to run on every deploy.
+      - name: Apply database migrations
+        run: |
+          for f in supabase/migrations/*.sql; do
+            jq -n --rawfile q "$f" '{query: $q}' > /tmp/q.json
+            curl -sS --fail-with-body -X POST "https://api.supabase.com/v1/projects/$REF/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data @/tmp/q.json
+            echo " ← $f"
+          done
+
+      # User accounts: Supabase Auth settings, the two Auth hooks, and the first Super Admin.
+      - name: Configure accounts
+        env:
+          SITE: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+          SUPER_ADMIN_EMAIL: ${{ vars.SUPER_ADMIN_EMAIL }}
+          PASSWORD_MIN_LENGTH: ${{ vars.PASSWORD_MIN_LENGTH || '10' }}
+          PASSWORD_RULE: ${{ vars.PASSWORD_RULE || 'lower_upper_digits' }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          SMTP_SENDER: ${{ secrets.SMTP_SENDER }}
+        run: |
+          set -euo pipefail
+          APP_NAME=$(npx tsx -e "import { appConfig } from './src/app/config.ts'; process.stdout.write(appConfig.name)")
+          CHARS=$(npx tsx -e "import { AUTH_PASSWORD_CHARS } from './supabase/functions/_shared/access.ts'; process.stdout.write(AUTH_PASSWORD_CHARS[process.env.PASSWORD_RULE as keyof typeof AUTH_PASSWORD_CHARS] ?? '')")
+          jq -n --arg site "$SITE" --argjson min "$PASSWORD_MIN_LENGTH" --arg chars "$CHARS" '{
+            site_url: $site,
+            uri_allow_list: ($site + "**,http://localhost:5173/**,http://localhost:4173/**"),
+            password_min_length: $min,
+            password_required_characters: $chars,
+            mailer_autoconfirm: false,
+            mfa_totp_enroll_enabled: true,
+            mfa_totp_verify_enabled: true,
+            jwt_exp: 900,
+            hook_custom_access_token_enabled: true,
+            hook_custom_access_token_uri: "pg-functions://postgres/public/access_token_hook",
+            hook_before_user_created_enabled: true,
+            hook_before_user_created_uri: "pg-functions://postgres/public/before_user_created_hook"
+          }' > /tmp/auth.json
+          if [ -n "$SMTP_HOST" ]; then
+            jq --arg h "$SMTP_HOST" --arg p "${SMTP_PORT:-587}" --arg u "$SMTP_USER" --arg pw "$SMTP_PASS" --arg s "$SMTP_SENDER" --arg name "$APP_NAME" \
+              '. + {smtp_host: $h, smtp_port: $p, smtp_user: $u, smtp_pass: $pw, smtp_admin_email: $s, smtp_sender_name: $name, rate_limit_email_sent: 60}' /tmp/auth.json > /tmp/auth2.json
+            mv /tmp/auth2.json /tmp/auth.json
+          else
+            echo "::warning::No SMTP secrets: Supabase's built-in email only reaches your project's team members and sends a few emails an hour."
+          fi
+          curl -sS --fail-with-body -X PATCH "https://api.supabase.com/v1/projects/$REF/config/auth" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data @/tmp/auth.json > /dev/null
+          rm /tmp/auth.json
+          supabase secrets set --yes --project-ref "$REF" APP_URL="$SITE" ALLOWED_ORIGINS="https://${{ github.repository_owner }}.github.io,http://localhost:5173,http://localhost:4173"
+
+          # Show the enforced password rules in the app.
+          jq -n --arg q "update public.access_settings set password_min_length = $PASSWORD_MIN_LENGTH, password_rule = '$PASSWORD_RULE', email_verification = true where id;" '{query: $q}' > /tmp/q.json
+          curl -sS --fail-with-body -X POST "https://api.supabase.com/v1/projects/$REF/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data @/tmp/q.json > /dev/null
+
+          # First Super Admin: invited once, while there is none.
+          if [ -n "$SUPER_ADMIN_EMAIL" ]; then
+            if ! [[ "$SUPER_ADMIN_EMAIL" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]]; then echo "::error::SUPER_ADMIN_EMAIL is not a valid address"; exit 1; fi
+            jq -n --arg q "select public.bootstrap_super_admin('$SUPER_ADMIN_EMAIL') as needed" '{query: $q}' > /tmp/q.json
+            NEEDED=$(curl -sS --fail-with-body -X POST "https://api.supabase.com/v1/projects/$REF/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data @/tmp/q.json | jq -r '.[0].needed')
+            if [ "$NEEDED" = "true" ]; then
+              SERVICE_KEY=$(curl -sS --fail-with-body "https://api.supabase.com/v1/projects/$REF/api-keys?reveal=true" \
+                -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" | jq -r '[.[] | select(.name == "service_role")][0].api_key')
+              echo "::add-mask::$SERVICE_KEY"
+              if [ -z "$SERVICE_KEY" ] || [ "$SERVICE_KEY" = "null" ]; then echo "::error::Could not read the service_role key from the Supabase Management API"; exit 1; fi
+              jq -n --arg e "$SUPER_ADMIN_EMAIL" '{email: $e}' > /tmp/invite.json
+              curl -sS --fail-with-body -X POST "https://$REF.supabase.co/auth/v1/invite?redirect_to=$(jq -rn --arg s "$SITE" '$s|@uri')" \
+                -H "apikey: $SERVICE_KEY" -H "Authorization: Bearer $SERVICE_KEY" -H "Content-Type: application/json" --data @/tmp/invite.json > /dev/null
+              echo "Invitation sent to the Super Admin address."
+            fi
+            rm -f /tmp/q.json /tmp/invite.json
+          fi
+
+      - name: Deploy the access function
+        run: supabase functions deploy access --yes --project-ref "$REF" --no-verify-jwt

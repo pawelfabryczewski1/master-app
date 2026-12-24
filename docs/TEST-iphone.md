@@ -1,0 +1,23 @@
+# Check on a real iPhone and TV
+
+These need real devices, so no automated test covers them.
+
+## iPhone (5 minutes)
+- [ ] Open the link in Safari, tap **Share → Add to Home Screen**. Name and icon are right.
+- [ ] Start it from the home screen: opening animation, then the intro. No white or empty flash. A tap skips the animation.
+- [ ] Close it and open it again within 10 minutes: it opens straight away.
+- [ ] Nothing sits under the camera cut-out or the bar at the bottom, upright and sideways.
+- [ ] Settings → Appearance: pick a theme, close the app completely, open it: the first frame already has the new colours.
+- [ ] Settings → Sound and voice → **Test sound and voice**, also with the silent switch on.
+- [ ] Airplane mode: the app still opens.
+- [ ] Settings → Backup → **Save backup** to Files, then **Restore** it.
+- [ ] LevelApp on the same phone still has its own data and theme.
+
+## Apple TV or Smart TV with AirPlay
+- [ ] Settings → TV and AirPlay → **Share via AirPlay**: the steps match what the iPhone shows. The app appears on the TV.
+- [ ] **Mirroring helper** on: the screen stays awake for 5 minutes. The strip at the top shows how to stop.
+
+## Later, with the first content
+- [ ] AirPlay button: the TV shows the video, not a music note. Pause and go on: the TV follows. Switch the TV off: the phone carries on.
+- [ ] Big-screen view, iPhone sideways: readable from 3 metres.
+- [ ] TV page in the TV's own browser (needs the server): code, remote, lost connection.

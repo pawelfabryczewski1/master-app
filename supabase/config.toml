@@ -1,0 +1,7 @@
+# Supabase CLI config. See docs/SETUP-accounts.md.
+project_id = "master-app"
+
+# Sign-in and account actions. The app calls it with the publishable key before anyone is signed in,
+# which is not a JWT, so the gateway must not check one; the function checks the caller's token itself.
+[functions.access]
+verify_jwt = false
