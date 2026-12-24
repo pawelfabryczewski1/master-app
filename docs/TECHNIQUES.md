@@ -1,0 +1,27 @@
+# Add a sport or a technique
+
+1. Copy the closest file in `src/skills/packs` (`goalKick.ts` or `floatServe.ts`) and give it a new `id`. The id is part of stored records and addresses, so never change it after publishing.
+2. Add it to its sport in `src/skills/packs/index.ts`, or add a new sport there with a name and an icon.
+3. Run `npm test`. It tells you what is missing, for example a part without a drill for training at home.
+
+Nothing else changes: the screens, Today, sessions, progress and the TV read the description.
+
+| Part of a pack | What it does |
+|---|---|
+| `film` | Tips for the camera, and how many seconds around the hit are analysed |
+| `parts` | The parts of the movement, each with its own score |
+| `motion.forward` | How to tell which way is forward: the run-up (`travel`) or the feet |
+| `motion.hitJoint`, `hitBy`, `minSpeed` | How to find the exact moment of the hit near the person's mark |
+| `motion.looksRight` | A rough look whether it is this technique at all. If not, there is no score |
+| `motion.moments` | Other key moments, found relative to the hit |
+| `motion.measures` | A number with a good range and a limit (one per aim if needed), and what to say when it is low, right or high |
+| `questions` | What a camera can't see |
+| `drills` | For each part and place (field, wall, home), plus `warmup` and `whole` |
+| `tests` | Tries with points or with a number |
+| `demo` | A few drawn poses. They are also the test: the demo has to score well |
+
+`Motion` (`src/skills/analysis/motion.ts`) gives positions in metres, angles and speeds. Movement always goes to the right, and the kicking or hitting side is `main`.
+
+Without `motion` a technique still works: the score then comes from the questions alone.
+
+Note in the file where the ranges come from, and have a coach check them.

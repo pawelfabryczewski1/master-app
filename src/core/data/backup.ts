@@ -51,8 +51,9 @@ function decode(x: unknown): unknown {
 }
 
 // ---------- saving ----------
-async function read(db: Dexie): Promise<Tables> {
-  return Object.fromEntries(await Promise.all(db.tables.map(async (table) => [table.name, await table.toArray() as Row[]] as const)));
+const kept = (db: Dexie, skip: string[] = []) => db.tables.filter((x) => !skip.includes(x.name));
+async function read(db: Dexie, skip?: string[]): Promise<Tables> {
+  return Object.fromEntries(await Promise.all(kept(db, skip).map(async (table) => [table.name, await table.toArray() as Row[]] as const)));
 }
 
 export async function createBackup(): Promise<BackupFile> {
@@ -63,7 +64,7 @@ export async function createBackup(): Promise<BackupFile> {
     exportedAt: new Date().toISOString(),
     core: await encode(await read(coreDb())) as Tables,
     prefs: Object.fromEntries(PREFS.flatMap((k) => { const v = local.get(k); return v === null ? [] : [[k, v]]; })),
-    modules: Object.fromEntries(await Promise.all(stored().map(async (m) => [m.id, { version: latest(m), tables: await encode(await read(moduleDb(m.id))) as Tables }] as const))),
+    modules: Object.fromEntries(await Promise.all(stored().map(async (m) => [m.id, { version: latest(m), tables: await encode(await read(moduleDb(m.id), m.notInBackup)) as Tables }] as const))),
   };
 }
 
@@ -84,9 +85,10 @@ export function checkBackup(x: unknown): BackupProblem | undefined {
 }
 
 /** Replaces the content of a database in one go, or leaves it as it was. */
-async function write(db: Dexie, tables: Tables): Promise<void> {
-  await db.transaction('rw', db.tables, async () => {
-    for (const table of db.tables) {
+async function write(db: Dexie, tables: Tables, skip?: string[]): Promise<void> {
+  const list = kept(db, skip);
+  await db.transaction('rw', list, async () => {
+    for (const table of list) {
       await table.clear();
       await table.bulkPut(tables[table.name] ?? []);
     }
@@ -100,16 +102,16 @@ async function write(db: Dexie, tables: Tables): Promise<void> {
 export async function restoreBackup(file: unknown): Promise<{ records: number; skipped: string[] }> {
   if (checkBackup(file)) throw new Error('not a backup of this app');
   const f = file as BackupFile;
-  const parts: { db: Dexie; next: Tables; before: Tables }[] = [];
+  const parts: { db: Dexie; next: Tables; before: Tables; skip?: string[] }[] = [];
   parts.push({ db: coreDb(), next: decode(f.core) as Tables, before: await read(coreDb()) });
   // A module that is newer than the backup starts empty.
-  for (const m of stored()) parts.push({ db: moduleDb(m.id), next: decode(f.modules[m.id]?.tables ?? {}) as Tables, before: await read(moduleDb(m.id)) });
+  for (const m of stored()) parts.push({ db: moduleDb(m.id), next: decode(f.modules[m.id]?.tables ?? {}) as Tables, before: await read(moduleDb(m.id), m.notInBackup), skip: m.notInBackup });
 
   const written: typeof parts = [];
   try {
-    for (const p of parts) { await write(p.db, p.next); written.push(p); }
+    for (const p of parts) { await write(p.db, p.next, p.skip); written.push(p); }
   } catch (e) {
-    for (const p of written) await write(p.db, p.before);
+    for (const p of written) await write(p.db, p.before, p.skip);
     throw e;
   }
   for (const k of PREFS) {

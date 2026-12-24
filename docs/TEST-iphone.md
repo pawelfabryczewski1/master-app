@@ -13,6 +13,15 @@ These need real devices, so no automated test covers them.
 - [ ] Settings → Backup → **Save backup** to Files, then **Restore** it.
 - [ ] LevelApp on the same phone still has its own data and theme.
 
+## Filming and analysis (10 minutes, on grass or in the hall)
+- [ ] Sports → Soccer → Goal kick → **Film yourself**: the camera opens, also from the home screen icon. Filming stops by itself.
+- [ ] **Analyse**: note how long it takes. The lines follow your body, also in the fast part of the swing.
+- [ ] **Choose a video** with a clip from the Camera app at 60 pictures per second, and with a slow-motion clip. The number of pictures and the slow-motion setting are right.
+- [ ] The marked moment of the hit is right. If not, move it and see the numbers change.
+- [ ] Does the advice match what a coach says about the same kick?
+- [ ] Airplane mode, after one analysis: another clip can still be analysed.
+- [ ] A training session: beeps, voice, and the screen stays awake.
+
 ## Apple TV or Smart TV with AirPlay
 - [ ] Settings → TV and AirPlay → **Share via AirPlay**: the steps match what the iPhone shows. The app appears on the TV.
 - [ ] **Mirroring helper** on: the screen stays awake for 5 minutes. The strip at the top shows how to stop.

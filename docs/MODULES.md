@@ -13,6 +13,7 @@ A module is one object of type `AppModule` (`src/core/modules.ts`). Add it to th
 | `settings` | A section in Settings that shows its current value while closed |
 | `permissions` | Own permissions and the built-in roles that have them |
 | `tables` | Own database tables. They are in the backup by themselves |
+| `notInBackup` | Tables too large for the backup file, such as videos |
 | `start` | Runs once at every start, for example to add built-in content |
 
 ## Data
