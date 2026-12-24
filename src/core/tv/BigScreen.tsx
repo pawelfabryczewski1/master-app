@@ -18,6 +18,8 @@ const words = { en: tvScreenEn, pl: tvScreenEn };
 export function BigScreen() {
   const on = useTv((s) => s.bigScreen);
   const show = useShow((s) => s.show);
+  // Leaving the screen that is shown ends the view as well.
+  useEffect(() => { if (on && !show) close(); }, [on, show]);
   if (!on || !show) return null;
   return <Full />;
 }
@@ -32,8 +34,6 @@ function Full() {
   const [u, setU] = useState(10);
   const ref = useDialog(close);
   useWakeLock(true);
-  // Leaving the screen that is shown ends the view as well.
-  useEffect(() => close, []);
   useEffect(() => {
     const size = () => { const { innerWidth: x, innerHeight: y } = window; setU(x > y ? Math.min(y, (x * 9) / 16) / 54 : x / 36); };
     size();
