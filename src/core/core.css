@@ -1,0 +1,125 @@
+/* The base's styles. The display font of the app is added by src/app/theme.css. */
+@import "tailwindcss";
+
+/* Phones and screens with room for more than the essentials. */
+@custom-variant tall (@media (min-height: 800px));
+/* Small phones, and phones held sideways. */
+@custom-variant short {
+  @media (max-height: 620px) { @slot; }
+  html[data-turned] & { @slot; }
+}
+/* Tablets and computers: windows sit in the middle instead of at the bottom edge. */
+@custom-variant desk (@media (min-width: 768px) and (min-height: 600px));
+@custom-variant sideways {
+  @media (max-height: 500px) and (min-width: 560px) { @slot; }
+  html[data-turned] & { @slot; }
+}
+
+@theme {
+  --color-bg: #0b0d10;
+  --color-surface: #151a20;
+  --color-surface-2: #1e252d;
+  --color-line: #2a323c;
+  --color-text: #f3f5f7;
+  --color-muted: #a3adb8;
+  --color-accent: #ff8a1f;
+  --color-on-accent: #0b0d10;
+  --color-info: #4b9dff;
+  --color-notice: #ffd21f;
+  --color-done: #2fd27a;
+  --color-on-done: #0b0d10;
+  --color-danger: #ff7a7a;
+  --color-on-danger: #0b0d10;
+  --color-figure: #e6eaee;
+  --color-floor: #3a4450;
+  --color-scrim: #000000;
+  /* Defaults = Midnight. The chosen theme overrides these at runtime (src/core/theme). */
+}
+
+html, body, #root { height: 100%; }
+/* The page's own height and safe areas. They change places when the page is turned. */
+:root {
+  --page-h: 100dvh;
+  --safe-t: env(safe-area-inset-top); --safe-r: env(safe-area-inset-right);
+  --safe-b: env(safe-area-inset-bottom); --safe-l: env(safe-area-inset-left);
+}
+/* A sideways view on a phone whose screen stays upright (src/core/ui/landscape.ts):
+   the whole page is turned, so menus and dialogs turn with it. */
+html[data-turned] {
+  --page-h: 100dvw;
+  --safe-t: env(safe-area-inset-right); --safe-r: env(safe-area-inset-bottom);
+  --safe-b: env(safe-area-inset-left); --safe-l: env(safe-area-inset-top);
+  overflow: hidden;
+}
+html[data-turned] body {
+  position: fixed; top: 0; left: 0; width: 100dvh; height: 100dvw;
+  transform-origin: 0 0; transform: translateX(100dvw) rotate(90deg);
+}
+.slide-in { animation: slide-in .25s ease-out both; }
+@keyframes slide-in { from { opacity: 0; transform: translateY(6px); } }
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+/* iPhone safe areas (notch, home indicator) */
+.pt-safe { padding-top: max(var(--safe-t), 12px); }
+/* Something above already cleared the notch (section bar, offline note); full-screen dialogs still clear it themselves. */
+.safe-done .pt-safe:not([role="dialog"] .pt-safe) { padding-top: 6px; }
+@utility px-safe { padding-inline: var(--safe-l) var(--safe-r); }
+/* Mirroring helper: single personal details are unreadable on the TV until touched. */
+[data-mirroring] [data-private]:not(:focus-within, :active) { filter: blur(9px); }
+/* Keyboard focus: the same clear ring everywhere, whatever a control's own styles say. Never after a tap. */
+:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+.bg-accent:focus-visible, .bg-done:focus-visible, .bg-danger:focus-visible { outline-color: var(--color-text); }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline-width: 2px; outline-offset: 0; }
+/* Containers that take the focus only so that reading starts there. */
+[tabindex="-1"]:focus-visible { outline: none; }
+/* One checkbox everywhere, in the theme's colours. */
+input[type="checkbox"] {
+  appearance: none; flex-shrink: 0; width: 1.625rem; height: 1.625rem; cursor: pointer;
+  display: inline-grid; place-content: center;
+  border: 2px solid var(--color-muted); border-radius: .5rem; background: var(--color-bg);
+}
+input[type="checkbox"]::before {
+  content: ''; width: .95rem; height: .95rem; background: var(--color-on-accent); transform: scale(0);
+  clip-path: polygon(14% 48%, 4% 60%, 40% 92%, 98% 20%, 86% 9%, 39% 68%);
+}
+input[type="checkbox"]:checked { background: var(--color-accent); border-color: var(--color-accent); }
+input[type="checkbox"]:checked::before { transform: none; }
+input[type="checkbox"]:disabled { opacity: .5; cursor: default; }
+@media (forced-colors: active) { input[type="checkbox"] { appearance: auto; } }
+/* Words that only matter when something takes a moment. */
+.loading-in { animation: loading-in .2s .15s both; }
+@keyframes loading-in { from { opacity: 0; } }
+/* Less motion: nothing slides, fades or scrolls by itself. */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+}
+.pb-safe { padding-bottom: max(var(--safe-b), 8px); }
+@layer base {
+  input, button, textarea { font: inherit; }
+}
+
+/* ---------- Intro page ---------- */
+.intro-in { opacity: 0; transform: translateY(14px); }
+.intro-go .intro-in { animation: intro-up .5s cubic-bezier(.2,.8,.2,1) both; animation-delay: var(--d, 0ms); }
+@keyframes intro-up { to { opacity: 1; transform: none; } }
+.intro-ring { transform-box: fill-box; transform-origin: center; animation: intro-pulse 2.4s cubic-bezier(.2,.6,.3,1) infinite; animation-delay: var(--d, 0s); opacity: 0; }
+@keyframes intro-pulse { 0% { opacity: .55; transform: scale(.35); } 100% { opacity: 0; transform: scale(1.35); } }
+.intro-drift { animation: intro-drift 9s ease-in-out infinite alternate; }
+@keyframes intro-drift { from { transform: translate3d(-4%, -2%, 0) rotate(-8deg); } to { transform: translate3d(4%, 3%, 0) rotate(6deg); } }
+.intro-out { animation: intro-out .22s ease-in both; }
+@keyframes intro-out { to { opacity: 0; transform: scale(.98); } }
+@media (prefers-reduced-motion: reduce) {
+  .intro-in, .intro-go .intro-in { animation: none; opacity: 1; transform: none; }
+  .intro-ring, .intro-drift { animation: none; }
+  .intro-ring { opacity: .25; }
+  .intro-out { animation-duration: .01s; }
+}
+
+/* The graphic of the intro stays away where it would only be a dot. */
+.intro-room { container-type: size; }
+@container (max-height: 90px) { .intro-graphic { display: none; } }

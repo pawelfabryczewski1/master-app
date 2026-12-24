@@ -1,0 +1,5 @@
+/** iPhone screens: width, height, pixel ratio. scripts/make-icons.ts draws a plain launch picture for each. */
+export const LAUNCH_SCREENS: [number, number, number][] = [
+  [440, 956, 3], [402, 874, 3], [430, 932, 3], [393, 852, 3], [428, 926, 3], [390, 844, 3],
+  [375, 812, 3], [414, 896, 3], [414, 896, 2], [360, 780, 3], [375, 667, 2], [414, 736, 3],
+];
