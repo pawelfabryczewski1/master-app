@@ -13,7 +13,7 @@ export function LogoMark({ size = 32 }: { size?: number }) {
 export function LogoLockup({ height = 32 }: { height?: number }) {
   const { brand, name } = config();
   return (
-    <span className="inline-flex items-center gap-2" role="img" aria-label={name}>
+    <span className="inline-flex items-center gap-3" role="img" aria-label={name}>
       {brand.mark && <Drawing art={brand.mark} height={height} />}
       <Drawing art={brand.word} height={brand.mark ? height * 0.7 : height} />
     </span>

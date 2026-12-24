@@ -14,7 +14,7 @@ const tokens = THEMES.find((x) => x.id === appConfig.defaultTheme)!.tokens;
 const colours = Object.entries(tokens).map(([k, v]) => [`var(${cssVarName(k)})`, v] as const);
 /** Outside a page there are no variables, so the colours are written in. */
 const paint = (svg: string) => colours.reduce((s, [name, v]) => s.replaceAll(name, v), svg);
-const { icon, word } = appConfig.brand;
+const { icon, mark, word } = appConfig.brand;
 const tmp = mkdtempSync(join(tmpdir(), 'icons-'));
 for (const d of ['icons', 'splash', 'tv']) mkdirSync(`public/${d}`, { recursive: true });
 
@@ -48,7 +48,7 @@ for (const [w, h, r] of LAUNCH_SCREENS) {
 }
 const card = join(tmp, 'card.png');
 shoot(`<div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:Inter,system-ui,Arial,sans-serif;text-align:center">
-<svg width="420" viewBox="0 0 ${word.width} ${word.height}">${paint(word.svg)}</svg>
+${mark ? `<svg width="150" style="margin-bottom:28px" fill="none" viewBox="0 0 ${mark.width} ${mark.height}">${paint(mark.svg)}</svg>` : ''}<svg width="420" viewBox="0 0 ${word.width} ${word.height}">${paint(word.svg)}</svg>
 <p style="font-size:62px;font-weight:800;margin-top:40px">Continue on your iPhone</p>
 <p style="font-size:32px;margin-top:22px;color:${tokens.muted}">The next video plays here again</p></div>`, card, 1280, 720);
 execFileSync('ffmpeg', ['-v', 'error', '-y', '-loop', '1', '-i', card, '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=mono', '-t', '4', '-r', '25', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-tune', 'stillimage', '-c:a', 'aac', '-b:a', '8k', '-movflags', '+faststart', 'public/tv/follow-on-iphone.mp4']);

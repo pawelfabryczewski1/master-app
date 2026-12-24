@@ -114,7 +114,7 @@ export function IntroPage({ signedIn = true }: { signedIn?: boolean }) {
       </div>
 
       <div className="relative mx-auto flex w-full max-w-xl flex-col gap-5 px-6 pb-[max(env(safe-area-inset-bottom),24px)] sideways:my-auto sideways:grid sideways:max-w-4xl sideways:grid-cols-2 sideways:gap-x-10 sideways:px-[max(env(safe-area-inset-left),64px)]">
-        <div className="intro-in sideways:col-start-1" style={delay(0)}><LogoLockup height={36} /></div>
+        <div className="intro-in sideways:col-start-1" style={delay(0)}><LogoLockup height={44} /></div>
         <h1 id="intro-title" className="intro-in font-display text-[clamp(2.1rem,9vw,3.4rem)] font-bold leading-[1.02] tracking-tight sideways:col-start-1 sideways:text-4xl" style={delay(90)}>
           {t.app.tagline}
         </h1>

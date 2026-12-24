@@ -18,7 +18,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   return (
     <div className="pt-safe pb-safe h-full overflow-y-auto">
       <div className="mx-auto flex min-h-full w-full max-w-md flex-col justify-center px-5 py-8">
-        <div className="mb-6 flex justify-center"><LogoLockup height={36} /></div>
+        <div className="mb-6 flex justify-center"><LogoLockup height={44} /></div>
         {gate === 'loading' && <p className="text-center text-muted" role="status">{t.access.loading}</p>}
         {gate === 'signedOut' && <SignedOut />}
         {gate === 'setPassword' && <SetPassword />}

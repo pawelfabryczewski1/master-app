@@ -30,4 +30,4 @@ Why things are the way they are. Newest at the end.
 
 **14. English now, ready for Polish.** All visible text is in language files; a test looks for text in the screens. A language shows up in Settings when both the base and the app have it.
 
-**15. No LevelApp branding.** The name is a plain wordmark in `src/app/brand.ts` until a logo is chosen. The intro has a drawn animation and no video.
+**15. No LevelApp branding.** The logo is "Summit", an M as two peaks with a ball above, in `src/app/brand.ts`. Pawel chose it on 24 December 2026 from three directions. The intro has a drawn animation and no video.
