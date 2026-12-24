@@ -1,4 +1,5 @@
 import type { AppModule } from '../core/modules';
+import { skillsModule } from '../skills/module';
 
-/** The content of the app. Empty until the first sports module is built; see docs/MODULES.md. */
-export const appModules: AppModule[] = [];
+/** The content of the app; see docs/MODULES.md. Sports and techniques are in src/skills/packs. */
+export const appModules: AppModule[] = [skillsModule];

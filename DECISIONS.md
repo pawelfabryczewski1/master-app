@@ -31,3 +31,15 @@ Why things are the way they are. Newest at the end.
 **14. English now, ready for Polish.** All visible text is in language files; a test looks for text in the screens. A language shows up in Settings when both the base and the app have it.
 
 **15. No LevelApp branding.** The logo is "Summit", an M as two peaks with a ball above, in `src/app/brand.ts`. Pawel chose it on 24 December 2026 from three directions. The intro has a drawn animation and no video.
+
+**16. Sport, then technique, each technique a description.** Filming, analysis, sessions, tests and progress are written once in `src/skills`. A technique is one file in `src/skills/packs` with its moments, measures, questions, drills and tests. A test checks that every pack is complete. People can also add their own technique in any sport; those are scored by their own questions, because the app can't know how to measure them.
+
+**17. Analysis on the phone.** Body tracking runs in the browser: no server, no cost, and no video leaves the device. The camera sees one side, so left and right, spin and a locked ankle can't be measured; questions and tests cover those.
+
+**18. MediaPipe stays at 0.10.35.** Version 1.5.0 sends usage numbers to Google. A test stops the build when that address shows up in the installed program. Check this before every update.
+
+**19. Scores are practice guides.** The good ranges are starting values from coaching practice and a few studies, noted in each pack. No coach has checked them yet. A clip without the basic shape of the technique gets no score.
+
+**20. Videos are not in the backup.** They would make the file hundreds of megabytes. Results, sessions and tests are in it.
+
+**21. "Goal kick" is the goalkeeper's kick** from the goal area, not a shot at goal. Decided by Pawel on 24 December 2026.

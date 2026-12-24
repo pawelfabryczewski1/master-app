@@ -1,8 +1,10 @@
 # MasterApp
 
-Master your sport, one skill at a time. A phone-first web app that works offline and can be added to the home screen.
+Master your sport, one skill at a time: film a technique, see what to improve, train it with drills, and test whether it works. A phone-first web app that works offline and can be added to the home screen.
 
-This repository is also a **base for further apps**: everything general is in `src/core`, everything that makes it MasterApp is in `src/app`. There is no sports content yet. It comes as modules.
+This repository is also a **base for further apps**: everything general is in `src/core`, everything that makes it MasterApp is in `src/app` and `src/skills`.
+
+First techniques: the goalkeeper's **goal kick** (soccer) and the **float serve** (volleyball). People can add their own technique in any sport. Videos are analysed on the phone and never uploaded.
 
 - App: https://pawelfabryczewski1.github.io/master-app/
 - TV page: https://pawelfabryczewski1.github.io/master-app/tv/
@@ -21,12 +23,15 @@ The database tests need PostgreSQL: `TEST_PG=postgres://user:password@localhost:
 |---|---|
 | `src/core` | The base: start, navigation, Today, Settings, themes, data, backup, TV, accounts. Knows no app name and no sport; a test stops the build otherwise |
 | `src/app` | This app: name, logo, texts, list of modules |
+| `src/skills` | The training module: sports, techniques, filming, analysis, sessions, tests, progress. One file per technique in `packs` |
+| `public/vision` | The body tracking model |
 | `dev/testModule.tsx` | A sample module that uses every connection. Copy it to begin a real one |
 | `supabase` | Accounts: database rules and one server function. Not in use until accounts are switched on |
 | `tests` | Automated tests |
 
 ## Read next
 - [docs/MODULES.md](docs/MODULES.md): add content
+- [docs/TECHNIQUES.md](docs/TECHNIQUES.md): add a sport or a technique
 - [docs/NEW-APP.md](docs/NEW-APP.md): make another app from this one
 - [docs/SETUP-accounts.md](docs/SETUP-accounts.md): switch on accounts
 - [docs/TV.md](docs/TV.md): AirPlay, mirroring and the TV page

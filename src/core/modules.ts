@@ -82,6 +82,8 @@ export interface AppModule {
   permissions?: ModulePermission[];
   /** All of them are in the backup by themselves. */
   tables?: TablesVersion[];
+  /** Tables too large for the backup file, such as videos. Restoring a backup leaves them as they are. */
+  notInBackup?: string[];
   /** Once at every start, for example to add built-in content. */
   start?: () => Promise<void> | void;
 }

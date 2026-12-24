@@ -70,6 +70,11 @@ export default defineConfig({
         // iPhone reads launch screens when the app is added to the home screen. The TV page needs the network.
         globIgnores: ['splash/**', 'media/**', 'tv/**'],
         runtimeCaching: [{
+          // Body tracking, about 20 MB: kept the first time it is used, then it works offline.
+          urlPattern: /\.(?:wasm|task)$/,
+          handler: 'CacheFirst',
+          options: { cacheName: cache('vision'), cacheableResponse: kept, expiration: { maxEntries: 4 } },
+        }, {
           urlPattern: /\/intro\/.*\.(?:webm|mp4|jpg|webp)$/,
           handler: 'CacheFirst',
           options: { cacheName: cache('intro'), rangeRequests: true, cacheableResponse: kept, expiration: { maxEntries: 6 } },

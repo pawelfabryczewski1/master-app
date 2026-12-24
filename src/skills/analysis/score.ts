@@ -1,0 +1,148 @@
+// From body points to scores: finds the key moments, takes the pack's measures, and picks what to work on first.
+import type { Measure, Range, Ranges, Technique } from '../types';
+import { Motion, Unseen, type MotionOptions, type Vec } from './motion';
+import type { Track } from './track';
+
+export interface BallMarks { rest?: Vec; a?: Vec & { t: number }; b?: Vec & { t: number } }
+/** yes 100, partly 60, no 25 points. */
+export type Answer = 'yes' | 'partly' | 'no';
+const POINTS: Record<Answer, number> = { yes: 100, partly: 60, no: 25 };
+const LOWEST = 20;
+
+export type Problem = 'noBody' | 'lost' | 'small' | 'front' | 'slow' | 'other';
+export interface CheckResult { id: string; part: string; score: number; value?: number; side: 'low' | 'ok' | 'high'; weight: number }
+export interface BallResult { speed: number; angle: number; carry?: number }
+export interface Analysis {
+  /** Real seconds in the clip. */
+  moments: Record<string, number>;
+  checks: CheckResult[];
+  /** Measures left out: not visible, or too few pictures per second. */
+  missed: { id: string; why: 'unseen' | 'fps' }[];
+  parts: Record<string, number>;
+  total?: number;
+  focus?: string;
+  ball?: BallResult;
+  /** The clip can't be trusted at all. */
+  problem?: Problem;
+  /** It can, with a warning. */
+  hint?: 'front' | 'fps';
+}
+
+export const rangeFor = (r: Ranges, aim?: string): Range => (Array.isArray(r) ? r as unknown as Range : (r as Record<string, Range>)[aim ?? ''] ?? Object.values(r)[0] as Range);
+
+/** 100 inside the good range, falling evenly to the lowest at the limit. */
+export function points(value: number, good: Range, limit: Range): number {
+  if (value >= good[0] && value <= good[1]) return 100;
+  const [near, far] = value < good[0] ? [good[0], limit[0]] : [good[1], limit[1]];
+  const share = far === near ? 1 : Math.min(1, Math.abs(value - near) / Math.abs(far - near));
+  return Math.round(100 - share * (100 - LOWEST));
+}
+
+export type Level = 'strong' | 'close' | 'work';
+export const levelOf = (score: number): Level => (score >= 85 ? 'strong' : score >= 65 ? 'close' : 'work');
+
+/** Scores per part from single checks, the total, and the weakest part. */
+export function sum(tech: Pick<Technique, 'parts'>, checks: CheckResult[]): Pick<Analysis, 'parts' | 'total' | 'focus'> {
+  const parts: Record<string, number> = {};
+  for (const p of tech.parts) {
+    const mine = checks.filter((c) => c.part === p.id);
+    const weight = mine.reduce((s, c) => s + c.weight, 0);
+    if (weight) parts[p.id] = Math.round(mine.reduce((s, c) => s + c.score * c.weight, 0) / weight);
+  }
+  const known = tech.parts.filter((p) => p.id in parts);
+  // Half of the parts is not a judgement of the whole.
+  const enough = known.length * 2 > tech.parts.length;
+  const weight = known.reduce((s, p) => s + (p.weight ?? 1), 0);
+  const focus = known.reduce<string | undefined>((low, p) => (low === undefined || parts[p.id] < parts[low] ? p.id : low), undefined);
+  return { parts, focus, total: enough ? Math.round(known.reduce((s, p) => s + parts[p.id] * (p.weight ?? 1), 0) / weight) : undefined };
+}
+
+export const answered = (tech: Technique, answers: Record<string, Answer> = {}): CheckResult[] => tech.questions.flatMap((q) => {
+  const a = answers[q.id];
+  return a ? [{ id: q.id, part: q.part, score: POINTS[a], side: a === 'yes' ? 'ok' as const : 'low' as const, weight: 1 }] : [];
+});
+
+/** Flight with air drag, without spin, from the ground. */
+export function carry(speed: number, angle: number, diameter: number, mass: number): number {
+  const k = (0.5 * 1.2 * 0.25 * Math.PI * (diameter / 2) ** 2) / mass;
+  let [x, y, vx, vy] = [0, 0, speed * Math.cos((angle * Math.PI) / 180), speed * Math.sin((angle * Math.PI) / 180)];
+  if (vy <= 0) return 0;
+  const dt = 0.01;
+  do {
+    const v = Math.hypot(vx, vy);
+    vx -= k * v * vx * dt; vy -= (9.81 + k * v * vy) * dt;
+    x += vx * dt; y += vy * dt;
+  } while (y > 0);
+  return x;
+}
+
+export function ballFlight(m: Motion, marks: BallMarks, ball: NonNullable<Technique['ball']>, slow: number): BallResult | undefined {
+  const { a, b } = marks;
+  if (!a || !b) return undefined;
+  const [first, last] = a.t <= b.t ? [a, b] : [b, a];
+  const dt = (last.t - first.t) / slow;
+  if (dt < 0.004) return undefined;
+  const [p, q] = [m.marked(first), m.marked(last)];
+  const [dx, dy] = [q.x - p.x, q.y - p.y];
+  const speed = Math.hypot(dx, dy) / dt;
+  // Faster than any ball ever kicked or hit: a wrong mark.
+  if (speed < 1 || speed > 60) return undefined;
+  const angle = (Math.atan2(dy, Math.abs(dx)) * 180) / Math.PI;
+  return { speed, angle, carry: ball.carry ? carry(speed, angle, ball.diameterCm / 100, ball.massKg) : undefined };
+}
+
+export interface Judge extends Omit<MotionOptions, 'forward'> {
+  aim?: string;
+  /** Where the person said the ball is hit, in seconds of the clip. */
+  mark: number;
+  /** Moments the person corrected, in real seconds. */
+  fixed?: Record<string, number>;
+  ball?: BallMarks;
+  answers?: Record<string, Answer>;
+}
+
+export function analyse(tech: Technique, track: Track | undefined, o: Judge): Analysis {
+  const own = answered(tech, o.answers);
+  const base = (problem?: Problem): Analysis => ({ moments: {}, missed: [], checks: own, ...sum(tech, own), problem });
+  const rules = tech.motion;
+  if (!rules || !track) return base();
+  const slow = o.slow ?? 1;
+
+  let m: Motion;
+  try { m = new Motion(track, { ...o, forward: rules.forward }); } catch (e) { if (e instanceof Unseen) return base('noBody'); throw e; }
+  if (m.found < 0.6) return base('lost');
+  if (m.size < 0.2) return base('small');
+  if (m.frontal > 0.85) return base('front');
+
+  const mark = o.mark / slow;
+  const joint = `main.${rules.hitJoint}` as const;
+  const peak = m.most((t) => m.speed(joint, t), mark - 0.25, mark + 0.25);
+  if (!peak) return base('noBody');
+  if (peak.value < rules.minSpeed && m.fps >= 24) return base('slow');
+  const found = rules.hitBy === 'speed' ? peak.t : m.most((t) => m.at(joint, t).y, mark - 0.2, mark + 0.2)?.t ?? peak.t;
+  const moments: Record<string, number> & { hit: number } = { hit: o.fixed?.hit ?? found };
+  const guard = <T>(run: () => T): T | undefined => { try { return run(); } catch (e) { if (e instanceof Unseen) return undefined; throw e; } };
+  if (guard(() => rules.looksRight(m, moments.hit)) === false) return base('other');
+  for (const r of rules.moments) {
+    const t = o.fixed?.[r.id] ?? guard(() => r.find(m, moments));
+    if (t !== undefined) moments[r.id] = t;
+  }
+  if (o.ball?.rest) m.ball = m.marked(o.ball.rest);
+
+  const missed: Analysis['missed'] = [];
+  const checks: CheckResult[] = [];
+  const take = (x: Measure) => {
+    if (x.minFps && m.fps < x.minFps) return void missed.push({ id: x.id, why: 'fps' });
+    const value = guard(() => x.value(m, moments));
+    if (value === undefined || !Number.isFinite(value)) return void missed.push({ id: x.id, why: 'unseen' });
+    const good = rangeFor(x.good, o.aim);
+    checks.push({ id: x.id, part: x.part, value, score: points(value, good, rangeFor(x.limit, o.aim)), side: value < good[0] ? 'low' : value > good[1] ? 'high' : 'ok', weight: x.weight ?? 1 });
+  };
+  rules.measures.forEach(take);
+  const all = [...checks, ...own];
+  return {
+    moments, missed, checks: all, ...sum(tech, all),
+    ball: tech.ball && o.ball ? ballFlight(m, o.ball, tech.ball, slow) : undefined,
+    hint: m.frontal > 0.7 ? 'front' : missed.some((x) => x.why === 'fps') ? 'fps' : undefined,
+  };
+}
