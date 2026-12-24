@@ -35,14 +35,24 @@ const AuditPage = lazy(() => import('../admin/AuditPage').then((m) => ({ default
 const AccessSettingsPage = lazy(() => import('../admin/AccessSettingsPage').then((m) => ({ default: m.AccessSettingsPage })));
 
 export function App() {
-  return <AuthGate><AppShell /></AuthGate>;
+  const introOpen = useIntroOpen();
+  const { gate, flow } = useAccess();
+  const showIntro = introOpen && !flow;
+  // First screen is on the page: the splash may hand over now.
+  useEffect(() => { if (gate !== 'loading') launchHandle()?.ready(); }, [gate]);
+  return (
+    <>
+      <div className="contents" inert={showIntro}><AuthGate><AppShell /></AuthGate></div>
+      {/* Before the sign-in too. The app renders underneath, so it is ready the moment the intro closes. An email link goes straight to its page. */}
+      {showIntro && <IntroPage signedIn={gate !== 'signedOut'} />}
+    </>
+  );
 }
 
 function AppShell() {
   const path = useLocation().pathname;
   const routes = modules().flatMap((m) => m.routes ?? []);
   const full = routes.some((r) => r.fullScreen && matchPath(r.path, path));
-  const introOpen = useIntroOpen();
   const perms = usePermissions();
   const offline = useAccess((s) => s.offline);
   /** Account and administration need the server, so they don't exist in an app without accounts. */
@@ -55,8 +65,6 @@ function AppShell() {
   const allowed = routeAllowed(path, can);
   const section = full ? undefined : sectionRoot(path, tabs);
   useEffect(() => { document.title = `${screenTitle(path)} · ${config().name}`; }, [path]);
-  // First screen is on the page: the splash may hand over now.
-  useEffect(() => { launchHandle()?.ready(); }, []);
   useEffect(() => {
     // Most people open it next, so it is there without a wait.
     const timer = window.setTimeout(() => { settingsPage().catch(() => undefined); }, 1500);
@@ -100,8 +108,6 @@ function AppShell() {
       </div>
       <ToastHost />
       {config().features.tv && <><TvNotices /><TvHost /><BigScreen /></>}
-      {/* The app renders underneath, so it is ready the moment the intro closes. */}
-      {introOpen && <IntroPage />}
     </div>
   );
 }
