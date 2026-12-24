@@ -119,7 +119,11 @@ export function analyse(tech: Technique, track: Track | undefined, o: Judge): An
   const peak = m.most((t) => m.speed(joint, t), mark - 0.25, mark + 0.25);
   if (!peak) return base('noBody');
   if (peak.value < rules.minSpeed && m.fps >= 24) return base('slow');
-  const found = rules.hitBy === 'speed' ? peak.t : m.most((t) => m.at(joint, t).y, mark - 0.2, mark + 0.2)?.t ?? peak.t;
+  const highest = (from: number, to: number) => m.most((t) => m.at(joint, t).y, from, to)?.t ?? peak.t;
+  // The arms also swing up fast at take-off, so moments near the mark count more.
+  const whip = () => m.most((t) => m.speed(joint, t) * (1 - Math.abs(t - mark) / 0.4), mark - 0.25, mark + 0.25)?.t ?? peak.t;
+  const find = { mark: () => mark, speed: () => peak.t, height: () => highest(mark - 0.2, mark + 0.2), whip: () => { const t = whip(); return highest(t - 0.06, t + 0.06); } };
+  const found = find[rules.hitBy]();
   const moments: Record<string, number> & { hit: number } = { hit: o.fixed?.hit ?? found };
   const guard = <T>(run: () => T): T | undefined => { try { return run(); } catch (e) { if (e instanceof Unseen) return undefined; throw e; } };
   if (guard(() => rules.looksRight(m, moments.hit)) === false) return base('other');

@@ -19,6 +19,7 @@ These need real devices, so no automated test covers them.
 - [ ] **Choose a video** with a clip from the Camera app at 60 pictures per second, and with a slow-motion clip. The number of pictures and the slow-motion setting are right.
 - [ ] The marked moment of the hit is right. If not, move it and see the numbers change.
 - [ ] Does the advice match what a coach says about the same kick?
+- [ ] Volleyball, one real clip each of jump serve, forearm pass, overhead set and spike: the lines follow the body in the air, take-off and landing are at the right pictures, and the advice fits.
 - [ ] Airplane mode, after one analysis: another clip can still be analysed.
 - [ ] A training session: beeps, voice, and the screen stays awake.
 

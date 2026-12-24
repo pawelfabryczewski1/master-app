@@ -4,7 +4,7 @@ Master your sport, one skill at a time: film a technique, see what to improve, t
 
 This repository is also a **base for further apps**: everything general is in `src/core`, everything that makes it MasterApp is in `src/app` and `src/skills`.
 
-First techniques: the goalkeeper's **goal kick** (soccer) and the **float serve** (volleyball). People can add their own technique in any sport. Videos are analysed on the phone and never uploaded.
+First techniques: the goalkeeper's **goal kick** (soccer) and, for volleyball, the **float serve, jump serve, forearm pass, overhead set and spike**. People can add their own technique in any sport. Videos are analysed on the phone and never uploaded.
 
 - App: https://pawelfabryczewski1.github.io/master-app/
 - TV page: https://pawelfabryczewski1.github.io/master-app/tv/

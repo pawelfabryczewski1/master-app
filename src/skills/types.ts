@@ -109,8 +109,8 @@ export interface Technique {
     forward: 'travel' | 'feet';
     /** The joint that does the hitting, for the exact moment. */
     hitJoint: Limb;
-    /** speed: when it is fastest. height: when it is highest. */
-    hitBy: 'speed' | 'height';
+    /** speed: when it is fastest. height: when it is highest. whip: highest around its fastest moment, for arms that are already up before they swing. mark: exactly where the person marked it, for calm movements without a peak. */
+    hitBy: 'speed' | 'height' | 'whip' | 'mark';
     /** The hitting limb must reach this speed in m/s, or it was not the technique. */
     minSpeed: number;
     /** A rough look whether this can be the technique at all. False: no score, and the person is told. */
