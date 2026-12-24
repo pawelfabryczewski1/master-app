@@ -1,0 +1,6 @@
+/* The page on a TV; its layout is in ../tv/scene.css. A TV in the living room gets one dark look. */
+:root {
+  --color-bg: #0b0d10; --color-surface: #151a20; --color-line: #2a323c; --color-text: #f3f5f7; --color-muted: #b4bdc7;
+  --color-accent: #ff8a1f; --color-info: #4b9dff; --color-notice: #ffd21f; --color-done: #2fd27a;
+}
+html, body, #root { height: 100%; margin: 0; overflow: hidden; background: var(--color-bg); }
