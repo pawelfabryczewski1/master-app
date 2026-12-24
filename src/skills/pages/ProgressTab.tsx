@@ -4,6 +4,8 @@ import { testScore, weekStart } from '../plan';
 import { w } from '../texts';
 import type { SkillData } from '../useSkill';
 import { Card, Meter, label } from '../ui/bits';
+import { ScoreShape } from '../ui/ScoreShape';
+import { drawable } from '../ui/shape';
 import { Trend } from '../ui/Trend';
 import { when } from './FilmTab';
 import { showScore } from './TestTab';
@@ -15,6 +17,7 @@ export function ProgressTab({ data }: { data: SkillData }) {
   const { tech, clips, sessions, results } = data;
   const scored = clips.filter((c) => c.result?.total !== undefined);
   const [last, before] = scored;
+  const shape = data.person?.scoreView === 'shape' && drawable(tech.parts.length);
   const done = sessions.filter((s) => s.status === 'done');
   const tests = results.filter((x) => x.finishedAt);
   const now = weekStart(Date.now());
@@ -36,7 +39,11 @@ export function ProgressTab({ data }: { data: SkillData }) {
       </Card>
       {last && <Card>
         <h2 className="font-bold">{r.parts}</h2>
-        <ul className="mt-3 space-y-3">{tech.parts.filter((p) => last.result!.parts[p.id] !== undefined).map((p) => { const [n, o] = [last.result!.parts[p.id], before?.result!.parts[p.id]]; return <li key={p.id}><p className="mb-1 flex gap-2"><span className="flex-1">{p.name}</span>{o !== undefined && <span className="text-muted tabular-nums">{r.change(n - o)}</span>}<span className="w-9 text-right font-bold tabular-nums">{n}</span></p><Meter score={n} /></li>; })}</ul>
+        {shape && <div className="mt-3">
+          <ScoreShape parts={tech.parts} scores={last.result!.parts} before={before?.result!.parts} />
+          {before && <p className="mt-2 flex justify-center gap-5 text-sm text-muted">{[[w.now, 'border-solid border-accent'], [w.before, 'border-dashed border-muted']].map(([name, line]) => <span key={name} className="flex items-center gap-2"><span aria-hidden className={`w-6 border-t-2 ${line}`} />{name}</span>)}</p>}
+        </div>}
+        <ul className="mt-3 space-y-3">{tech.parts.filter((p) => last.result!.parts[p.id] !== undefined).map((p) => { const [n, o] = [last.result!.parts[p.id], before?.result!.parts[p.id]]; return <li key={p.id}><p className="mb-1 flex gap-2"><span className="flex-1">{p.name}</span>{o !== undefined && <span className="text-muted tabular-nums">{r.change(n - o)}</span>}<span className="w-9 text-right font-bold tabular-nums">{n}</span></p>{!shape && <Meter score={n} />}</li>; })}</ul>
       </Card>}
       {tech.tests.map((x) => { const mine = tests.filter((v) => v.test === x.id); return mine.length > 0 && <Card key={x.id}><h2 className="font-bold">{x.name}</h2><Trend name={x.name} unit={x.unit && ` ${x.unit}`} max={x.kind === 'choice' ? testScore(x, []).max : undefined} points={mine.map((v) => ({ at: v.finishedAt!, value: testScore(x, v.values).score }))} /></Card>; })}
       <Card>

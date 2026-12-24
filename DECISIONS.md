@@ -43,3 +43,5 @@ Why things are the way they are. Newest at the end.
 **20. Videos are not in the backup.** They would make the file hundreds of megabytes. Results, sessions and tests are in it.
 
 **21. "Goal kick" is the goalkeeper's kick** from the goal area, not a shot at goal. Decided by Pawel on 24 December 2026.
+
+**22. Scores as bars or as one chart.** Settings → Training → Scores of a clip. Bars stay the standard; Pawel asked for the chart as an option on 24 December 2026. It works for any technique with three or more parts. With two there is no shape, so bars are shown. The choice is stored with the person and is in the backup.

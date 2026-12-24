@@ -5,6 +5,7 @@ export const w = {
   days: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
   daysShort: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
   back: (to: string) => `‹ ${to}`,
+  before: 'Before', now: 'Now',
   level: { strong: 'Strong', close: 'Nearly there', work: 'Work on it' },
   points: (n: number) => `${n} of 100`,
   estimate: 'Scores and numbers are estimates from one camera. Compare them with your own earlier clips rather than with other people.',
@@ -104,6 +105,6 @@ export const w = {
     week: (done: number, plan: number) => (plan ? `${done} of ${plan} sessions` : `${done} sessions`), quickFilm: 'Film', quickTrain: 'Train', quickTest: 'Test',
   },
   settings: {
-    title: 'Training', summary: (cm: number) => `Height ${cm} cm`, none: 'Not set up yet', videos: (n: number, size: string) => (n ? `${n} ${n === 1 ? 'video uses' : 'videos use'} ${size} on this device.` : 'No videos on this device.'), drop: 'Delete videos older than 30 days', dropAll: 'Delete all analysed videos', dropTitle: 'Delete these videos for good?', dropText: 'Scores, body lines and progress stay. The videos can\'t be brought back.', dropped: (n: number) => (n === 1 ? '1 video deleted.' : `${n} videos deleted.`),
+    title: 'Training', summary: (cm: number) => `Height ${cm} cm`, scores: 'Scores of a clip', scoreViews: { bars: 'Bars', shape: 'Chart' }, scoresHelp: 'The chart shows all parts in one shape, with the total in the middle. A technique with two parts always has bars.', none: 'Not set up yet', videos: (n: number, size: string) => (n ? `${n} ${n === 1 ? 'video uses' : 'videos use'} ${size} on this device.` : 'No videos on this device.'), drop: 'Delete videos older than 30 days', dropAll: 'Delete all analysed videos', dropTitle: 'Delete these videos for good?', dropText: 'Scores, body lines and progress stay. The videos can\'t be brought back.', dropped: (n: number) => (n === 1 ? '1 video deleted.' : `${n} videos deleted.`),
   },
 };
