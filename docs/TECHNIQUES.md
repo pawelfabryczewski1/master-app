@@ -1,6 +1,6 @@
 # Add a sport or a technique
 
-1. Copy the closest file in `src/skills/packs` (`goalKick.ts` or `floatServe.ts`) and give it a new `id`. The id is part of stored records and addresses, so never change it after publishing.
+1. Copy the closest file in `src/skills/packs` (`goalKick.ts` or `floatServe.ts`; `overheadSet.ts` for two hands, `forearmPass.ts` for a calm movement) and give it a new `id`. The id is part of stored records and addresses, so never change it after publishing.
 2. Add it to its sport in `src/skills/packs/index.ts`, or add a new sport there with a name and an icon.
 3. Run `npm test`. It tells you what is missing, for example a part without a drill for training at home.
 
@@ -11,7 +11,8 @@ Nothing else changes: the screens, Today, sessions, progress and the TV read the
 | `film` | Tips for the camera, and how many seconds around the hit are analysed |
 | `parts` | The parts of the movement, each with its own score |
 | `motion.forward` | How to tell which way is forward: the run-up (`travel`) or the feet |
-| `motion.hitJoint`, `hitBy`, `minSpeed` | How to find the exact moment of the hit near the person's mark |
+| `motion.hitJoint`, `hitBy`, `minSpeed` | How to find the exact moment of the hit near the person's mark. `whip` suits arms that are up before they swing |
+| `motion.hitBy: 'mark'` | For calm movements without a fastest or highest point: the person's mark is the exact moment |
 | `motion.looksRight` | A rough look whether it is this technique at all. If not, there is no score |
 | `motion.moments` | Other key moments, found relative to the hit |
 | `motion.measures` | A number with a good range and a limit (one per aim if needed), and what to say when it is low, right or high |
@@ -21,6 +22,8 @@ Nothing else changes: the screens, Today, sessions, progress and the TV read the
 | `demo` | A few drawn poses. They are also the test: the demo has to score well |
 
 `Motion` (`src/skills/analysis/motion.ts`) gives positions in metres, angles and speeds. Movement always goes to the right, and the kicking or hitting side is `main`.
+
+Techniques hit in a jump share `jumpHit.ts`: run-up, jump, arm swing, contact, landing, their drills and the drawn body. `Motion` knows `inAir`, `takeoff` and `landing`, and a drawn pose with `air` flies.
 
 Without `motion` a technique still works: the score then comes from the questions alone.
 

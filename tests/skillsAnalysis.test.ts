@@ -4,7 +4,11 @@ import { Motion } from '../src/skills/analysis/motion';
 import { analyse, carry, points, type Judge } from '../src/skills/analysis/score';
 import { SPORTS, packProblems } from '../src/skills/packs';
 import { floatServe } from '../src/skills/packs/floatServe';
+import { forearmPass } from '../src/skills/packs/forearmPass';
 import { goalKick } from '../src/skills/packs/goalKick';
+import { jumpServe } from '../src/skills/packs/jumpServe';
+import { overheadSet } from '../src/skills/packs/overheadSet';
+import { spike } from '../src/skills/packs/spike';
 import type { Technique } from '../src/skills/types';
 import { bodyAt, type Pose } from '../src/skills/ui/figure';
 
@@ -43,7 +47,7 @@ describe('packs', () => {
   it('are complete', () => { expect(packProblems(SPORTS)).toEqual([]); });
 });
 
-describe.each([['goal kick', goalKick], ['float serve', floatServe]] as const)('analysis of the %s', (_n, tech) => {
+describe.each([['goal kick', goalKick], ['float serve', floatServe], ['jump serve', jumpServe], ['spike', spike], ['set', overheadSet], ['forearm pass', forearmPass]] as const)('analysis of the %s', (_n, tech) => {
   it('gives the drawn demo a strong score in every part', () => {
     const a = judge(tech, { noise: 1.5 });
     expect(a.problem).toBeUndefined();
@@ -51,7 +55,8 @@ describe.each([['goal kick', goalKick], ['float serve', floatServe]] as const)('
     expect(Object.keys(a.parts)).toEqual(tech.parts.map((p) => p.id));
     expect(a.total).toBeGreaterThanOrEqual(95);
   });
-  it('finds the hit although the mark is a little off', () => {
+  // A calm movement has no peak to look for: there the mark itself counts.
+  it.skipIf(tech.motion!.hitBy === 'mark')('finds the hit although the mark is a little off', () => {
     const a = judge(tech, { noise: 1.5 }, { mark: -tech.demo![0].t + 0.1 });
     expect(Math.abs(a.moments.hit + tech.demo![0].t)).toBeLessThan(0.05);
   });
@@ -97,6 +102,58 @@ describe('mistakes are found', () => {
     expect(a.missed).toContainEqual({ id: 'foot', why: 'fps' });
     expect(a.hint).toBe('fps');
     expect(a.total).toBeGreaterThan(80);
+  });
+});
+
+describe('volleyball', () => {
+  const pose = (from: number, to: number, x: Partial<Pose>) => (p: Pose): Pose => (p.t > from && p.t < to ? { ...p, ...x } : p);
+  it('tells its techniques apart', () => {
+    for (const [tech, other] of [[jumpServe, floatServe], [spike, floatServe], [spike, overheadSet], [overheadSet, floatServe], [overheadSet, forearmPass], [forearmPass, overheadSet], [floatServe, forearmPass]]) {
+      const f = film(other);
+      expect(['other', 'slow'], `${other.id} as ${tech.id}`).toContain(analyse(tech, f.track, { heightCm: 180, side: 'right', mark: f.mark }).problem);
+    }
+  });
+  it('finds take-off and landing, and measures the jump', () => {
+    const a = judge(spike);
+    expect(a.moments.takeoff - a.moments.hit).toBeCloseTo(-0.3, 1);
+    expect(a.moments.landing - a.moments.hit).toBeCloseTo(0.3, 1);
+    expect(check(a, 'height')!.value).toBeGreaterThan(20); expect(check(a, 'height')!.value).toBeLessThan(28);
+  });
+  it('spike: arms not swung back, stiff landing, low elbow', () => {
+    const arms = judge(spike, { change: pose(-0.9, -0.4, { mainArm: [10, 20], otherArm: [10, 20] }) });
+    expect(check(arms, 'back')).toMatchObject({ side: 'low' });
+    const stiff = judge(spike, { change: pose(0.3, 1, { main: [2, 4], other: [6, 4] }) });
+    expect(check(stiff, 'soft')).toMatchObject({ side: 'high' });
+    expect(stiff.focus).toBe('landing');
+    expect(check(judge(spike, { change: pose(-0.25, -0.05, { mainArm: [310, -100] }) }), 'elbow')).toMatchObject({ side: 'low' });
+  });
+  it('jump serve: a rushed toss', () => {
+    // Everything before the run-up happens too late.
+    const a = judge(jumpServe, { change: (p) => (p.t < -1.1 ? { ...p, mainArm: [10, 10] } : p.t < -0.7 ? { ...p, mainArm: [115, 5] } : p) });
+    expect(check(a, 'rhythm')).toMatchObject({ side: 'low' });
+  });
+  it('jump serve: finds the toss although the far hand is hidden', () => {
+    const f = film(jumpServe);
+    // Hitting with the right hand, so the left wrist is the far one.
+    const v = 3 * 5 + 2;
+    const frames = f.track.frames.map((x) => ({ ...x, p: x.p!.map((n, i) => (i === v ? 0 : n)) }));
+    const a = analyse(jumpServe, { ...f.track, frames }, { heightCm: 180, side: 'right', mark: f.mark });
+    expect(check(a, 'release')).toMatchObject({ side: 'ok' });
+    expect(a.missed).toContainEqual({ id: 'front-arm', why: 'unseen' });
+  });
+  it('spike: an arm that is high early is not taken for the hit', () => {
+    const a = judge(spike, { change: pose(-0.25, -0.15, { mainArm: [180, 0] }) }, { mark: 1.5 - 0.05 });
+    expect(Math.abs(a.moments.hit - 1.5)).toBeLessThan(0.05);
+  });
+  it('set: straight legs, arms that stop early', () => {
+    expect(check(judge(overheadSet, { change: (p) => ({ ...p, main: [2, 5], other: [6, 5] }) }), 'dip')).toMatchObject({ side: 'high' });
+    expect(check(judge(overheadSet, { change: pose(0.05, 1, { mainArm: [130, 60], otherArm: [130, 60] }) }), 'reach')).toMatchObject({ side: 'low' });
+  });
+  it('forearm pass: bent elbows, swinging arms', () => {
+    expect(check(judge(forearmPass, { change: (p) => ({ ...p, mainArm: [p.mainArm[0], 55], otherArm: [p.otherArm[0], 55] }) }), 'straight')).toMatchObject({ side: 'low' });
+    const swing = judge(forearmPass, { change: pose(0.1, 1, { mainArm: [140, 5], otherArm: [140, 5] }) });
+    expect(check(swing, 'swing')).toMatchObject({ side: 'high' });
+    expect(swing.focus).toBe('finish');
   });
 });
 

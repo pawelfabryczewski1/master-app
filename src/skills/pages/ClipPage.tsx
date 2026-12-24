@@ -93,7 +93,7 @@ function Prepare({ data, clip, blob, onDone }: { data: SkillData; clip: Clip; bl
 
   const busy = state === 'loading' || state === 'working';
   return (
-    <Page back={tech.name} backTo={pathOf(clip.key, 'film')} title={busy ? (state === 'loading' ? c.loading : c.working) : c.prepare(tech.hit)} sub={busy ? undefined : c.prepareHelp}>
+    <Page back={tech.name} backTo={pathOf(clip.key, 'film')} title={busy ? (state === 'loading' ? c.loading : c.working) : c.prepare(tech.hit)} sub={busy ? undefined : tech.motion?.hitBy === 'mark' ? c.prepareExact : c.prepareHelp}>
       {busy ? <>
         <canvas ref={picture} className={`mx-auto max-h-[55dvh] max-w-full rounded-2xl bg-surface-2 ${state === 'loading' ? 'hidden' : ''}`} />
         <div role="progressbar" aria-label={c.working} aria-valuenow={Math.round(done * 100)} aria-valuemin={0} aria-valuemax={100} className="h-3 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full bg-accent" style={{ width: `${done * 100}%` }} /></div>

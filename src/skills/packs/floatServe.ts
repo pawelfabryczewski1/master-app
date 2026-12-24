@@ -79,7 +79,7 @@ export const floatServe: Technique = {
         high: 'Your arm stays almost straight when you draw it. Bend the elbow and bring the hand beside your ear.',
       },
       {
-        id: 'long', part: 'contact', label: 'Elbow at the ball', unit: '°', good: [148, 180], limit: [100, 181],
+        id: 'long', part: 'contact', label: 'Elbow at the ball', unit: '°', good: [130, 180], limit: [85, 181],
         value: (m, at) => m.elbow('main', at.hit),
         low: 'Your elbow is bent at the ball. Reach up and hit with a long arm.',
         ok: 'You hit with a long arm.',
@@ -170,5 +170,5 @@ export const floatServe: Technique = {
     { t: 0.35, on: 'other', foot: 0.16, back: -5, main: [-12, 24], other: [1, 6], mainArm: [105, 15], otherArm: [15, 60], ball: [3, 1.5] },
     { t: 0.7, on: 'other', foot: 0.16, back: -2, main: [2, 14], other: [3, 8], mainArm: [40, 30], otherArm: [20, 45], ball: [5.5, 1.4] },
   ],
-  sources: [{ label: 'Study of ball flight in float serves (height and speed)', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7739636' }],
+  sources: [{ label: 'Study of arm angles in serves and spikes', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC3445065' }, { label: 'Study of ball flight in float serves (height and speed)', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7739636' }],
 };

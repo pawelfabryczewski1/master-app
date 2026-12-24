@@ -1,11 +1,15 @@
 // All sports and their techniques. To add one: write a pack (copy goalKick.ts), and name it here. Nothing else changes.
 import type { Sport } from '../types';
 import { floatServe } from './floatServe';
+import { forearmPass } from './forearmPass';
 import { goalKick } from './goalKick';
+import { jumpServe } from './jumpServe';
+import { overheadSet } from './overheadSet';
+import { spike } from './spike';
 
 export const SPORTS: Sport[] = [
   { id: 'soccer', name: 'Soccer', icon: 'target', techniques: [goalKick] },
-  { id: 'volleyball', name: 'Volleyball', icon: 'star', techniques: [floatServe] },
+  { id: 'volleyball', name: 'Volleyball', icon: 'star', techniques: [floatServe, jumpServe, forearmPass, overheadSet, spike] },
 ];
 
 /** Used in addresses such as /sports/clips/…, so no sport may have them. */

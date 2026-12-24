@@ -56,7 +56,7 @@ export const w = {
     go: 'Go', soon: 'Get ready', recording: (s: number) => `Filming, ${s} s left`, fps: (n: number) => `${n} pictures per second`, frame: 'Whole body in the frame, seen from the side',
   },
   clip: {
-    prepare: (hit: string) => `Find the moment ${hit}`, prepareHelp: 'Move the slider until the picture shows it. Close is good enough: the app looks for the exact moment around it.',
+    prepare: (hit: string) => `Find the moment ${hit}`, prepareHelp: 'Move the slider until the picture shows it. Close is good enough: the app looks for the exact moment around it.', prepareExact: 'Move the slider until the picture shows it. Take your time: this movement is calm, so the app uses exactly the picture you choose.',
     speed: 'How was it filmed?', speeds: ['Normal', '4× slow', '8× slow'], speedHelp: 'Choose slow motion only if the video itself plays slowly.',
     analyse: 'Analyse', self: 'Check it myself instead', loading: 'Loading body tracking. The first time takes a moment.', working: 'Following your movement', cancel: 'Cancel',
     failed: 'Body tracking could not start', failedText: 'The first time it needs the internet. You can check the clip yourself and come back later.', again: 'Try again',
