@@ -18,7 +18,7 @@ export const spike: Technique = {
       'One spike per clip. Choose 60 pictures per second if your phone offers it.',
     ],
   },
-  ball: { diameterCm: 21, massKg: 0.27, lies: false, carry: false },
+  ball: { diameterCm: 21, massKg: 0.27, lies: false, find: true, carry: false },
   parts: Object.values(JUMP_PARTS),
   motion: { forward: 'travel', hitJoint: 'wrist', hitBy: 'whip', minSpeed: 3, looksRight: jumpLooksRight, moments: JUMP_MOMENTS, measures: JUMP_MEASURES },
   questions: [

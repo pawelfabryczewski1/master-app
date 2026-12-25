@@ -9,7 +9,7 @@ import { useTvShow } from '../../core/tv/show';
 import { clips, pathOf, rejudge, saveTrack, trackOf, videoOf, type Clip } from '../data';
 import type { Answer, BallMarks, CheckResult } from '../analysis/score';
 import type { Vec } from '../analysis/motion';
-import type { Track } from '../analysis/track';
+import { point, pointOf, type Track } from '../analysis/track';
 import { w } from '../texts';
 import type { Technique } from '../types';
 import { BigScore, Card, LevelTag, Meter, Page, Ring, label, primary, secondary } from '../ui/bits';
@@ -54,7 +54,7 @@ function Prepare({ data, clip, blob, onDone }: { data: SkillData; clip: Clip; bl
   const { tech } = data;
   const mark = useRef(clip.mark ?? 0);
   const [slow, setSlow] = useState(String(clip.slow));
-  const [state, setState] = useState<'mark' | 'loading' | 'working' | 'failed'>('mark');
+  const [state, setState] = useState<'mark' | 'loading' | 'working' | 'ball' | 'failed'>('mark');
   const [done, setDone] = useState(0);
   const picture = useRef<HTMLCanvasElement>(null);
   const stop = useRef<AbortController>(undefined);
@@ -80,8 +80,13 @@ function Prepare({ data, clip, blob, onDone }: { data: SkillData; clip: Clip; bl
           if (points) drawBody(g, points, to.width, to.height);
         },
       });
+      setState('ball'); setDone(0);
+      // Without a ball the body is still judged.
+      const ball = await import('../analysis/ball.browser')
+        .then((m) => m.findBall(blob, tech, track, { mark: mark.current, slow: Number(slow), side: clip.side, heightCm: clip.heightCm, signal: control.signal, onStep: setDone }))
+        .catch((e) => { if (control.signal.aborted) throw e; console.error(e); return undefined; });
       await saveTrack(clip.id, track);
-      await rejudge(tech, clip, { mark: mark.current, slow: Number(slow), fps: track.fps, poster, fixed: undefined, ball: undefined });
+      await rejudge(tech, clip, { mark: mark.current, slow: Number(slow), fps: track.fps, poster, fixed: undefined, ball });
       onDone();
     } catch (e) {
       if (control.signal.aborted) return setState('mark');
@@ -91,9 +96,9 @@ function Prepare({ data, clip, blob, onDone }: { data: SkillData; clip: Clip; bl
   };
   const self = async () => { await rejudge(tech, clip, { mark: mark.current, slow: Number(slow) }); onDone(); };
 
-  const busy = state === 'loading' || state === 'working';
+  const busy = state === 'loading' || state === 'working' || state === 'ball';
   return (
-    <Page back={tech.name} backTo={pathOf(clip.key, 'film')} title={busy ? (state === 'loading' ? c.loading : c.working) : c.prepare(tech.hit)} sub={busy ? undefined : tech.motion?.hitBy === 'mark' ? c.prepareExact : c.prepareHelp}>
+    <Page back={tech.name} backTo={pathOf(clip.key, 'film')} title={busy ? (state === 'loading' ? c.loading : state === 'ball' ? c.findingBall : c.working) : c.prepare(tech.hit)} sub={busy ? undefined : tech.motion?.hitBy === 'mark' ? c.prepareExact : c.prepareHelp}>
       {busy ? <>
         <canvas ref={picture} className={`mx-auto max-h-[55dvh] max-w-full rounded-2xl bg-surface-2 ${state === 'loading' ? 'hidden' : ''}`} />
         <div role="progressbar" aria-label={c.working} aria-valuenow={Math.round(done * 100)} aria-valuemin={0} aria-valuemax={100} className="h-3 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full bg-accent" style={{ width: `${done * 100}%` }} /></div>
@@ -128,6 +133,7 @@ function Report({ data, clip, blob, track, onRedo }: { data: SkillData; clip: Cl
   const [now, setNow] = useState(clip.mark ?? 0);
   const [marking, setMarking] = useState<'rest' | 'a' | 'b'>();
   const [draft, setDraft] = useState<BallMarks>({});
+  const [guess, setGuess] = useState<Vec>({ x: 0.5, y: 0.5 });
   const others = data.clips.filter((x) => x.id !== clip.id && x.status === 'done');
   const focus = tech.parts.find((p) => p.id === a.focus);
   const worst = a.checks.filter((x) => x.part === a.focus).sort((x, y) => x.score - y.score)[0];
@@ -146,13 +152,31 @@ function Report({ data, clip, blob, track, onRedo }: { data: SkillData; clip: Cl
   const move = async () => { await rejudge(tech, clip, { fixed: { ...clip.fixed, [picked]: now / clip.slow } }); toast(c.fixed); };
   const see = (id: string) => { setPicked(id); player.current?.go(a.moments[id] * clip.slow); };
 
-  const startBall = () => { setDraft({}); setMarking(tech.ball!.lies ? 'rest' : 'a'); if (hit !== undefined) player.current?.go(hit - (tech.ball!.lies ? 0.1 : -0.01) * clip.slow); replay.current?.scrollIntoView({ block: 'start' }); };
-  const tap = (p: Vec, at: number) => {
+  /** Where the hitting hand or foot is, in parts of the picture. */
+  const limb = (at: number): Vec => {
+    const f = track?.frames.filter((x) => x.p).reduce<Track['frames'][number] | undefined>((x, y) => (!x || Math.abs(y.t - at) < Math.abs(x.t - at) ? y : x), undefined);
+    return f?.p && tech.motion ? point(f.p, pointOf(tech.motion.hitJoint, clip.side)) : { x: 0.5, y: 0.5 };
+  };
+  const total = tech.ball?.lies ? 3 : 2;
+  /** Goes to the picture where the ball has to be marked next, and guesses where it is. */
+  const look = (step: 'rest' | 'a' | 'b', so: BallMarks) => {
+    const from = hit ?? now;
+    const next = 2 / (clip.fps ?? 30);
+    const at = step === 'rest' ? from - 0.1 * clip.slow : step === 'a' ? from + Math.max(0.02 * clip.slow, next / 2) : so.a!.t + next;
+    const hand = limb(from);
+    // The ball goes on the way it came from the hand.
+    const far = so.a && so.a.t > from ? (at - from) / (so.a.t - from) : 1;
+    const guess = step === 'b' ? { x: hand.x + (so.a!.x - hand.x) * far, y: hand.y + (so.a!.y - hand.y) * far } : hand;
+    const inside = (v: number) => Math.min(0.97, Math.max(0.03, v));
+    setGuess({ x: inside(guess.x), y: inside(guess.y) });
+    setMarking(step);
+    player.current?.go(at);
+  };
+  const startBall = () => { setDraft({}); look(tech.ball!.lies ? 'rest' : 'a', {}); replay.current?.scrollIntoView({ block: 'start' }); };
+  const place = (p: Vec, at: number) => {
     const next = { ...draft, [marking!]: marking === 'rest' ? p : { ...p, t: at } };
     setDraft(next);
-    if (marking === 'rest') { setMarking('a'); if (hit !== undefined) player.current?.go(hit + 0.02 * clip.slow); }
-    else if (marking === 'a') { setMarking('b'); player.current?.go(at + (2 / (clip.fps ?? 30))); }
-    else { setMarking(undefined); void rejudge(tech, clip, { ball: next }); }
+    if (marking === 'b') { setMarking(undefined); void rejudge(tech, clip, { ball: next }); } else look(marking === 'rest' ? 'a' : 'b', next);
   };
   const marks = marking ? draft : clip.ball ?? {};
   const spots: Spot[] = [marks.rest && { ...marks.rest, color: 'notice' }, marks.a, marks.b].filter((x) => !!x);
@@ -180,8 +204,12 @@ function Report({ data, clip, blob, track, onRedo }: { data: SkillData; clip: Cl
       {(blob || track) && (
         <section ref={replay} className="scroll-mt-4">
           <h2 className={label}>{c.replay}</h2>
-          {marking && <div className="mt-2 flex items-center gap-2 rounded-2xl bg-accent p-3 font-semibold text-on-accent"><p role="status" className="flex-1">{{ rest: c.ballRest, a: c.ballA, b: c.ballB }[marking]}</p>{marking === 'rest' && <button type="button" className="min-h-11 px-2 underline" onClick={() => { setMarking('a'); if (hit !== undefined) player.current?.go(hit + 0.02 * clip.slow); }}>{c.skip}</button>}<button type="button" className="min-h-11 px-2 underline" onClick={() => setMarking(undefined)}>{c.cancel}</button></div>}
-          <div className="mt-2"><Replay blob={blob} track={track} fps={clip.fps} hit={hit} handle={player} onTime={setNow} spots={spots} onTap={marking && blob ? tap : undefined} /></div>
+          {marking && <div className="mt-2 rounded-2xl bg-surface p-3">
+            <p role="status" className="font-bold">{marking === 'rest' ? c.ballRest : marking === 'a' ? c.ballA(total) : c.ballB(total)}</p>
+            <p className="text-sm text-muted">{c.ballMove}</p>
+            <div className="flex gap-5 font-semibold text-accent">{marking === 'rest' && <button type="button" className="min-h-11" onClick={() => look('a', draft)}>{c.skip}</button>}<button type="button" className="min-h-11" onClick={() => setMarking(undefined)}>{c.cancel}</button></div>
+          </div>}
+          <div className="mt-2"><Replay blob={blob} track={track} fps={clip.fps} hit={hit} handle={player} onTime={setNow} spots={spots} aim={marking && blob ? { id: marking, start: guess, done: place } : undefined} /></div>
           {moments.length > 0 && !marking && <>
             <div className="mt-3 flex flex-wrap gap-2">{moments.map((m) => <button key={m.id} type="button" aria-pressed={picked === m.id} onClick={() => see(m.id)} className={`min-h-11 rounded-full border px-4 text-[15px] font-semibold ${picked === m.id ? 'border-accent text-accent' : 'border-line'}`}>{m.label}</button>)}</div>
             {Math.abs(now - a.moments[picked] * clip.slow) > 0.004 && <button type="button" onClick={() => void move()} className="mt-1 min-h-11 font-semibold text-accent">{c.fix(moments.find((m) => m.id === picked)?.label ?? '')}</button>}
@@ -205,7 +233,7 @@ function Report({ data, clip, blob, track, onRedo }: { data: SkillData; clip: Cl
                   {mine.map((x) => { const m = tech.motion!.measures.find((q) => q.id === x.id)!; return (
                     <li key={x.id}><p className="flex justify-between gap-3 text-sm text-muted"><span>{m.label}</span><span className="shrink-0 font-semibold text-text tabular-nums">{format(x.value!, m.unit)}</span></p><p>{m[x.side]}</p></li>
                   ); })}
-                  {!a.problem && missed.map((x) => <li key={x.id} className="text-sm text-muted">{x.label}: {x.why === 'fps' ? c.needsFps : c.notSeen}</li>)}
+                  {!a.problem && missed.map((x) => <li key={x.id} className="text-sm text-muted">{x.label}: {x.why === 'fps' ? c.needsFps : x.why === 'ball' ? c.needsBall : c.notSeen}</li>)}
                 </ul>
                 {tech.questions.filter((q) => q.part === p.id).map((q) => (
                   <div key={q.id} role="group" aria-label={q.text} className="mt-3 border-t border-line pt-3">
@@ -225,6 +253,7 @@ function Report({ data, clip, blob, track, onRedo }: { data: SkillData; clip: Cl
           <h2 className="text-lg font-bold">{c.ball}</h2>
           {a.ball ? <>
             <dl className="mt-2 grid grid-cols-3 gap-2">{[[c.ballSpeed, `${Math.round(a.ball.speed * 3.6)} km/h`], [c.ballAngle, `${Math.round(a.ball.angle)}°`], ...(a.ball.carry !== undefined ? [[c.ballCarry, `${Math.round(a.ball.carry / 5) * 5} m`]] : [])].map(([k, v]) => <div key={k}><dt className="text-sm text-muted">{k}</dt><dd className="text-xl font-bold tabular-nums">{v}</dd></div>)}</dl>
+            {clip.ball?.auto && <p className="mt-2 text-sm">{c.ballFound}</p>}
             <p className="mt-2 text-sm text-muted">{c.ballEstimate}{(clip.fps ?? 30) * clip.slow < 50 && ` ${c.ballNear}`}</p>
           </> : <p className="mt-1 text-muted">{clip.ball?.b ? c.ballBad : c.ballHelp}</p>}
           <button type="button" onClick={startBall} className={`${secondary} mt-3`}>{clip.ball ? c.ballAgain : c.ballStart}</button>

@@ -18,7 +18,7 @@ export const jumpServe: Technique = {
       'One serve per clip. Choose 60 pictures per second if your phone offers it.',
     ],
   },
-  ball: { diameterCm: 21, massKg: 0.27, lies: false, carry: false },
+  ball: { diameterCm: 21, massKg: 0.27, lies: false, find: true, carry: false },
   parts: [
     { id: 'toss', name: 'Toss', weight: 1.2, about: 'High and in front of you, always the same.' },
     ...Object.values(JUMP_PARTS),
@@ -46,6 +46,14 @@ export const jumpServe: Technique = {
         high: 'The ball is in the air for a long time, which makes it hard to meet. Toss a little lower.',
       },
       ...JUMP_MEASURES,
+      // Elite players reach 20 to 30 m/s. Below about 10 m/s no ball gets from the end line over the net.
+      {
+        id: 'power', part: 'contact', label: 'Speed of the ball', unit: 'm/s', good: [14, 32], limit: [7, 42], weight: 2, ball: true,
+        value: (m) => m.flight?.speed,
+        low: 'The ball leaves your hand slowly for a jump serve. Use the speed of your run-up and whip your arm through the ball.',
+        ok: 'The ball leaves your hand with good speed.',
+        high: 'The ball is extremely fast. Check the marks of the ball in the replay.',
+      },
     ],
   },
   questions: [
