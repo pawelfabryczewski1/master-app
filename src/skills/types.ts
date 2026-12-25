@@ -34,6 +34,8 @@ export interface Measure {
   weight?: number;
   /** What a video of someone else must tell to be measured: a side view, a still camera, a known slow motion, or all of it. From the unit when missing. */
   needs?: 'angle' | 'length' | 'time' | 'speed';
+  /** Needs the ball, found or marked. */
+  ball?: boolean;
   /** Too fast for normal video: measured only from this many pictures per second. */
   minFps?: number;
   /** What to say below, inside and above the good range. */
@@ -101,6 +103,8 @@ export interface Technique {
     massKg: number;
     /** It lies still first, so its place can be marked. */
     lies: boolean;
+    /** The app can look for it after the hit: it flies forward and away. */
+    find?: boolean;
     /** Show how far it would fly. */
     carry: boolean;
   };

@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Box } from '../analysis/person';
+import type { BallMarks } from '../analysis/score';
 import type { Track } from '../analysis/track';
 import { w } from '../texts';
+import type { Technique } from '../types';
 import { Card, Page, secondary, useBlobUrl } from './bits';
 import { drawBody } from './Replay';
 
 const m = w.model;
 const c = w.clip;
-export interface Followed { track: Track; poster?: Blob; moving: boolean; cut: boolean }
+/** `ball`: only where the technique has one that flies away, and a still camera and a known speed make it worth looking. */
+export interface Followed { ball?: BallMarks; track: Track; poster?: Blob; moving: boolean; cut: boolean }
 
 /** Finds the people at the marked moment, asks who is meant when that isn't clear, and follows that person. */
-export function FollowFlow({ blob, mark, before, after, slow, onDone, back }: { blob: Blob; mark: number; before: number; after: number; slow?: number; onDone: (r: Followed) => Promise<void>; back: () => void }) {
-  const [state, setState] = useState<'looking' | 'choose' | 'loading' | 'working' | 'failed'>('looking');
+export function FollowFlow({ blob, tech, side, heightCm, mark, slow, onDone, back }: { blob: Blob; tech: Technique; side: 'left' | 'right'; heightCm: number; mark: number; slow?: number; onDone: (r: Followed) => Promise<void>; back: () => void }) {
+  const [state, setState] = useState<'looking' | 'choose' | 'loading' | 'working' | 'ball' | 'failed'>('looking');
   const [seen, setSeen] = useState<{ picture: Blob; people: Box[] }>();
   const [missed, setMissed] = useState(false);
   const [done, setDone] = useState(0);
@@ -32,7 +35,7 @@ export function FollowFlow({ blob, mark, before, after, slow, onDone, back }: { 
   const follow = (person: Box) => attempt(async (signal, { followPerson }) => {
     setState('loading'); setDone(0);
     const r = await followPerson(blob, {
-      mark, before, after, slow, person, signal,
+      mark, ...tech.film, slow, person, signal,
       onStart: () => setState('working'),
       onFrame: (from, points, share) => {
         setDone(share);
@@ -45,7 +48,13 @@ export function FollowFlow({ blob, mark, before, after, slow, onDone, back }: { 
       },
     });
     signal.throwIfAborted();
-    await onDone(r);
+    let ball: BallMarks | undefined;
+    if (tech.ball?.find && !r.moving && slow !== undefined) {
+      setState('ball'); setDone(0);
+      // Without a ball the body is still judged.
+      ball = await import('../analysis/ball.browser').then((x) => x.findBall(blob, tech, r.track, { mark, slow, side, heightCm, signal, onStep: setDone })).catch((e) => { if (signal.aborted) throw e; console.error(e); return undefined; });
+    }
+    await onDone({ ...r, ball });
   });
   const look = () => attempt(async (signal, { findPeople }) => {
     setState('looking');
@@ -64,7 +73,7 @@ export function FollowFlow({ blob, mark, before, after, slow, onDone, back }: { 
   useEffect(() => { void first.current(); return () => stop.current?.abort(); }, []);
 
   const none = !seen?.people.length;
-  const title = { looking: m.looking, choose: m.who, loading: c.loading, working: m.working, failed: c.failed }[state];
+  const title = { looking: m.looking, choose: m.who, loading: c.loading, working: m.working, ball: c.findingBall, failed: c.failed }[state];
   return (
     <Page back={m.other} onBack={back} title={title} sub={state === 'choose' ? (none ? m.nobody : m.whoHelp) : undefined}>
       {state === 'failed' && <Card><p role="alert" className="text-muted">{c.failedText}</p><button type="button" className={`${secondary} mt-3`} onClick={() => void look()}>{c.again}</button></Card>}
@@ -81,7 +90,7 @@ export function FollowFlow({ blob, mark, before, after, slow, onDone, back }: { 
         </div>
       )}
       {state === 'looking' && <p role="status" className="text-muted">{c.loading}</p>}
-      {(state === 'loading' || state === 'working') && <>
+      {(state === 'loading' || state === 'working' || state === 'ball') && <>
         <canvas ref={picture} className={`mx-auto max-h-[55dvh] max-w-full rounded-2xl bg-surface-2 ${state === 'loading' ? 'hidden' : ''}`} />
         <div role="progressbar" aria-label={m.working} aria-valuenow={Math.round(done * 100)} aria-valuemin={0} aria-valuemax={100} className="h-3 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full bg-accent" style={{ width: `${done * 100}%` }} /></div>
       </>}

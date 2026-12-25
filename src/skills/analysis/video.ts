@@ -40,6 +40,7 @@ export async function openVideo(blob: Blob): Promise<{ video: HTMLVideoElement; 
     video.src = url;
     video.load();
     await readyVideo(video);
+    if (!hasPicture(video)) await wake(video);
     return { video, close };
   } catch (e) { close(); throw e; }
 }
@@ -58,6 +59,32 @@ export async function seek(video: HTMLVideoElement, t: number): Promise<number> 
   const real = await Promise.race([shown ?? Promise.resolve(to), new Promise<undefined>((r) => { setTimeout(r, 150); })]);
   if (real === undefined && id !== undefined) v.cancelVideoFrameCallback?.(id);
   return real ?? to;
+}
+
+/** Whether the browser really gives out a picture: a video can be ready and still be empty. */
+export function hasPicture(video: HTMLVideoElement): boolean {
+  if (video.readyState < 2) return false;
+  const c = document.createElement('canvas');
+  c.width = c.height = 1;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  g.drawImage(video, 0, 0, 1, 1);
+  return g.getImageData(0, 0, 1, 1).data[3] > 0;
+}
+
+/**
+ * Safari on the iPhone shows nothing of a video until it has played (WebKit bug 197608), so it plays without sound for
+ * a moment. False when that isn't allowed, for example while saving battery; then it has to come from a tap.
+ */
+export async function wake(video: HTMLVideoElement): Promise<boolean> {
+  video.muted = true;
+  const v = video as FrameVideo;
+  const wait = (ms: number) => new Promise<void>((r) => { setTimeout(r, ms); });
+  try {
+    const shown = new Promise<void>((done) => { if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(() => done()); else void wait(120).then(done); });
+    await Promise.race([v.play(), wait(3000).then(() => { throw new Error('no start'); })]);
+    await Promise.race([shown, wait(600)]);
+    return true;
+  } catch { return false; } finally { v.pause(); }
 }
 
 /** Pictures per second, measured by playing a short piece slowly. 30 when the browser can't tell. */

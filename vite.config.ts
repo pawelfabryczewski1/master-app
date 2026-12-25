@@ -71,7 +71,7 @@ export default defineConfig({
         globIgnores: ['splash/**', 'media/**', 'tv/**'],
         runtimeCaching: [{
           // Body tracking, about 20 MB: kept the first time it is used, then it works offline.
-          urlPattern: /\.(?:wasm|task)$/,
+          urlPattern: /\.(?:wasm|task|tflite)$/,
           handler: 'CacheFirst',
           options: { cacheName: cache('vision'), cacheableResponse: kept, expiration: { maxEntries: 4 } },
         }, {

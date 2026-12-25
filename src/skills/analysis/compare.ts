@@ -109,7 +109,7 @@ export function compare(tech: Technique, you: Filmed, model: Filmed, aim?: strin
   const none = (hidden: Comparison['hidden']): Comparison => ({ all: [], top: [], left: [], hidden });
   const [a, b] = [you.result, model.result];
   // From the front, every angle in the picture is another angle.
-  if ([a, b].some((r) => r?.problem === 'front' || r?.hint === 'front')) return none('front');
+  if ([a, b].some((r) => r?.problem === 'front' || r?.front)) return none('front');
   if (!a || a.problem) return none('you');
   if (!b || b.problem) return none('model');
   const all: Difference[] = [];

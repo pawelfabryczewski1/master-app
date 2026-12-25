@@ -7,9 +7,9 @@ import { configureApp } from '../src/core/setup';
 import { CameraWatch, type Grey } from '../src/skills/analysis/camera';
 import { anchors, compare, compareAngles, differ, lineUp, momentsIn, motionOf, overlay, realTime, type Filmed, type JointName } from '../src/skills/analysis/compare';
 import { boxOf, everyone, samePerson } from '../src/skills/analysis/person';
-import { analyse, rangeFor, type Analysis, type Judge } from '../src/skills/analysis/score';
+import { analyse, rangeFor, RULES, type Analysis, type Judge } from '../src/skills/analysis/score';
 import { point, pointOf, type Track } from '../src/skills/analysis/track';
-import { addBenchmark, addClip, benchmarkFrom, benchmarks, clips, dropVideos, judgeBenchmark, saveSkill, saveTrack, skillFor, tidy, trackOf, videoOf, videoRoom } from '../src/skills/data';
+import { addBenchmark, addClip, benchmarkFrom, benchmarks, clips, dropVideos, judgeAgain, judgeBenchmark, saveSkill, saveTrack, skillFor, tidy, trackOf, videoOf, videoRoom } from '../src/skills/data';
 import { skillsModule } from '../src/skills/module';
 import { SPORTS } from '../src/skills/packs';
 import { goalKick } from '../src/skills/packs/goalKick';
@@ -112,9 +112,17 @@ describe('comparing', () => {
   });
   it('shows no numbers when one was filmed from the front', () => {
     const a = shot(goalKick);
-    const front = { ...a, result: { ...a.result, hint: 'front' as const } };
+    const front = { ...a, result: { ...a.result, hint: 'ball' as const, front: true } };
     expect(compare(goalKick, a, front)).toMatchObject({ hidden: 'front', all: [], top: [] });
     expect(compare(goalKick, a, { ...a, result: { ...a.result, problem: 'lost' as const } }).hidden).toBe('model');
+  });
+  it('uses the speed of the ball only when the video can tell it', () => {
+    const f = film(jumpServe);
+    const px = (x: number, y: number) => f.at(x, y);
+    const ball = { a: { ...px(0.4, 1.4), t: f.mark + 0.03 }, b: { ...px(1.1, 1.4), t: f.mark + 0.09 } };
+    const power = (foreign: Partial<Foreign>, b?: typeof ball) => { const r = analyse(jumpServe, f.track, { heightCm: 180, side: 'right', mark: f.mark, ball: b, foreign: { ...CLEAR, ...foreign } }); return r.checks.find((c) => c.id === 'power')?.value ?? r.missed.find((x) => x.id === 'power')?.why; };
+    expect(power({}, ball)).toBeGreaterThan(5);
+    expect([power({}), power({ moving: true }, ball), power({ noSlow: true }, ball), power({ noHeight: true }, ball)]).toEqual(['ball', 'camera', 'slow', 'height']);
   });
   it('leaves out a joint that can not be seen', () => {
     const f = film(goalKick);
@@ -238,6 +246,15 @@ describe('stored benchmarks', () => {
     const one = (change: Parameters<typeof judgeBenchmark>[3]) => benchmarks.get(id).then((b) => judgeBenchmark(jumpServe, b!, undefined, change)).then(() => benchmarks.get(id));
     await one({ mark: 2, slow: 4, fixed: { takeoff: 0.4 } });
     for (const slow of [1, undefined, 8]) expect(momentsIn((await one({ slow }))!).takeoff).toBeCloseTo(1.6);
+  });
+  it('are judged again when the rules change', async () => {
+    const id = await add();
+    await judgeBenchmark(goalKick, (await benchmarks.get(id))!, undefined, { mark: film(goalKick).mark, camera: 'still' });
+    const now = (await benchmarks.get(id))!.result!;
+    await benchmarks.update(id, { result: { ...now, rules: 1, checks: [] } });
+    await judgeAgain();
+    expect((await benchmarks.get(id))!.result).toEqual(now);
+    expect(now.rules).toBe(RULES);
   });
   it('are in the backup without their videos', async () => {
     const id = await add();

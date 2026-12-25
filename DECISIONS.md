@@ -57,3 +57,11 @@ Why things are the way they are. Newest at the end.
 **27. No score for "how similar to the professional".** Good ranges decide what matters: a difference inside the range is style, and where the benchmark is outside it, it is no model. Bodies differ, so copying is not the goal.
 
 **28. Benchmarks are followed in a cut-out around one person.** One's own clips keep the tracking they had, so earlier scores stay comparable, unless someone chooses a person there too.
+
+**29. A video is woken before it is shown.** Safari on the iPhone shows nothing of a video until it has played (WebKit bug 197608). The app plays it without sound for a moment and draws the pictures itself. If that isn't allowed, for example while saving battery, a button asks for a tap.
+
+**30. The app finds the ball by itself.** A second small model looks at about 20 pictures around the hit. Only something the size of the ball that flies away from the hand counts, on a path bent by gravity. Where that path begins is also the moment of the hit. If nothing fits, the person marks the ball in an enlarged picture.
+
+**31. One bad fault weighs as much as all the rest.** A part, and the total, is half the average and half the weakest value. On 25 December 2026 a real bad serve scored 99, because no rule looked at the speed of the ball or the arm, and the average hid what was wrong. Serves now count both. Below about 10 m/s no ball gets from the end line over the net, so that end of the range is physics; the rest are still starting values, set with only two real serves. Stored clips are judged again when the rules change (`RULES`).
+
+**32. Scores of a clip as bars or as one chart.** Settings, Training. Bars are the standard. Techniques with two parts always have bars.

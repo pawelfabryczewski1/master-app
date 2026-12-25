@@ -5,7 +5,7 @@ import { repo } from '../core/data/repo';
 import type { TablesVersion } from '../core/modules';
 import type { Analysis, Answer, BallMarks } from './analysis/score';
 import { SOME_HEIGHT } from './analysis/compare';
-import { analyse } from './analysis/score';
+import { analyse, RULES } from './analysis/score';
 import type { Track } from './analysis/track';
 import { own, withOwn, type OwnTechnique } from './own';
 import type { Place, Sport, Technique } from './types';
@@ -59,6 +59,7 @@ export interface Benchmark extends Stored {
   fps?: number;
   /** Real seconds; seconds of the video when `slow` isn't known. */
   fixed?: Record<string, number>;
+  ball?: BallMarks;
   poster?: Blob;
   result?: Analysis;
 }
@@ -129,9 +130,9 @@ export async function addBenchmark(skill: Skill, name: string, blob: Blob): Prom
 }
 /** One of your own clips as the example. It gets its own copy, so the clip can go. */
 export async function benchmarkFrom(clip: Clip, name: string): Promise<string> {
-  const { key, side, heightCm, slow, mark, fps, fixed, poster, result } = clip;
+  const { key, side, heightCm, slow, mark, fps, fixed, ball, poster, result } = clip;
   const [blob, track] = await Promise.all([videoOf(clip.id), trackOf(clip.id)]);
-  const b = await benchmarks.create({ key, name, from: 'clip', status: 'done', side, heightCm, slow, mark, fps, fixed, poster, result, camera: 'still' });
+  const b = await benchmarks.create({ key, name, from: 'clip', status: 'done', side, heightCm, slow, mark, fps, fixed, ball, poster, result, camera: 'still' });
   if (blob) await keepVideo(b.id, blob);
   if (track) await saveTrack(b.id, track);
   return b.id;
@@ -150,7 +151,7 @@ export async function rejudge(tech: Technique, clip: Clip, change: Partial<Pick<
   return result;
 }
 
-type Settable = 'fixed' | 'mark' | 'slow' | 'fps' | 'poster' | 'side' | 'heightCm' | 'direction' | 'camera' | 'cut';
+type Settable = 'fixed' | 'mark' | 'slow' | 'fps' | 'poster' | 'side' | 'heightCm' | 'direction' | 'camera' | 'cut' | 'ball';
 /** Judges a benchmark again, with only what its video can tell. */
 export async function judgeBenchmark(tech: Technique, old: Benchmark, aim?: string, change: Partial<Pick<Benchmark, Settable>> = {}): Promise<Analysis> {
   const b = { ...old, ...change };
@@ -162,6 +163,16 @@ export async function judgeBenchmark(tech: Technique, old: Benchmark, aim?: stri
   });
   await benchmarks.update(b.id, { ...change, fixed: b.fixed, status: 'done', result });
   return result;
+}
+
+/** At every start: what was judged by older rules is judged again, so that scores can be compared. */
+export async function judgeAgain(): Promise<void> {
+  const old = <T extends Clip | Benchmark>(list: T[]) => list.filter((c) => c.status === 'done' && c.result && c.result.rules !== RULES);
+  const [mine, models] = [old(await clips.list()), old(await benchmarks.list())];
+  if (!mine.length && !models.length) return;
+  const sports = await allSports();
+  for (const c of mine) { const found = techniqueOf(sports, c.key); if (found) await rejudge(found.tech, c); }
+  for (const b of models) { const found = techniqueOf(sports, b.key); if (found) await judgeBenchmark(found.tech, b, (await skillFor(b.key))?.aim); }
 }
 
 export async function videoRoom(): Promise<{ count: number; bytes: number; /** How many of them are benchmarks. */ models: number }> {

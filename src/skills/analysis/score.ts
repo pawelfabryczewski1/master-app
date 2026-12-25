@@ -3,15 +3,18 @@ import type { Measure, Range, Ranges, Technique } from '../types';
 import { Motion, Unseen, type MotionOptions, type Vec } from './motion';
 import type { Track } from './track';
 
-export interface BallMarks { rest?: Vec; a?: Vec & { t: number }; b?: Vec & { t: number } }
+/** `hit` and `auto`: the app found the ball by itself. */
+export interface BallMarks { rest?: Vec; a?: Vec & { t: number }; b?: Vec & { t: number }; hit?: number; auto?: boolean }
 /** yes 100, partly 60, no 25 points. */
 export type Answer = 'yes' | 'partly' | 'no';
 const POINTS: Record<Answer, number> = { yes: 100, partly: 60, no: 25 };
-const LOWEST = 20;
+const LOWEST = 0;
+/** Goes up when judging changes, so that stored clips are judged again. */
+export const RULES = 3;
 
 export type Problem = 'noBody' | 'lost' | 'small' | 'front' | 'slow' | 'other';
-/** Why a measure was left out. The last four happen only in videos of others: camera moved, speed or height not known, moment not marked. */
-export type Missing = 'unseen' | 'fps' | 'camera' | 'slow' | 'height' | 'moment';
+/** Why a measure was left out. ball: not found, not marked. The last four happen only in videos of others: camera moved, speed or height not known, moment not marked. */
+export type Missing = 'unseen' | 'fps' | 'ball' | 'camera' | 'slow' | 'height' | 'moment';
 export interface CheckResult { id: string; part: string; score: number; value?: number; side: 'low' | 'ok' | 'high'; weight: number }
 export interface BallResult { speed: number; angle: number; carry?: number }
 export interface Analysis {
@@ -27,7 +30,10 @@ export interface Analysis {
   /** The clip can't be trusted at all. */
   problem?: Problem;
   /** It can, with a warning. */
-  hint?: 'front' | 'fps';
+  hint?: 'front' | 'fps' | 'cut' | 'ball';
+  /** Seen so much from the front that angles can't be compared with another video. */
+  front?: boolean;
+  rules?: number;
 }
 
 export const rangeFor = (r: Ranges, aim?: string): Range => (Array.isArray(r) ? r as unknown as Range : (r as Record<string, Range>)[aim ?? ''] ?? Object.values(r)[0] as Range);
@@ -40,6 +46,15 @@ export function points(value: number, good: Range, limit: Range): number {
   return Math.round(100 - share * (100 - LOWEST));
 }
 
+/**
+ * Half average, half the weakest: a serve is as good as its worst fault lets it be. With the average alone, one
+ * fault that ruins everything disappears among many small things done right.
+ */
+const together = (list: { score: number; weight: number }[]): number => {
+  const average = list.reduce((s, x) => s + x.score * x.weight, 0) / list.reduce((s, x) => s + x.weight, 0);
+  return Math.round((average + Math.min(...list.map((x) => x.score))) / 2);
+};
+
 export type Level = 'strong' | 'close' | 'work';
 export const levelOf = (score: number): Level => (score >= 85 ? 'strong' : score >= 65 ? 'close' : 'work');
 
@@ -48,15 +63,13 @@ export function sum(tech: Pick<Technique, 'parts'>, checks: CheckResult[]): Pick
   const parts: Record<string, number> = {};
   for (const p of tech.parts) {
     const mine = checks.filter((c) => c.part === p.id);
-    const weight = mine.reduce((s, c) => s + c.weight, 0);
-    if (weight) parts[p.id] = Math.round(mine.reduce((s, c) => s + c.score * c.weight, 0) / weight);
+    if (mine.length) parts[p.id] = together(mine);
   }
   const known = tech.parts.filter((p) => p.id in parts);
   // Half of the parts is not a judgement of the whole.
   const enough = known.length * 2 > tech.parts.length;
-  const weight = known.reduce((s, p) => s + (p.weight ?? 1), 0);
   const focus = known.reduce<string | undefined>((low, p) => (low === undefined || parts[p.id] < parts[low] ? p.id : low), undefined);
-  return { parts, focus, total: enough ? Math.round(known.reduce((s, p) => s + parts[p.id] * (p.weight ?? 1), 0) / weight) : undefined };
+  return { parts, focus, total: enough ? together(known.map((p) => ({ score: parts[p.id], weight: p.weight ?? 1 }))) : undefined };
 }
 
 export const answered = (tech: Technique, answers: Record<string, Answer> = {}): CheckResult[] => tech.questions.flatMap((q) => {
@@ -78,7 +91,7 @@ export function carry(speed: number, angle: number, diameter: number, mass: numb
   return x;
 }
 
-export function ballFlight(m: Motion, marks: BallMarks, ball: NonNullable<Technique['ball']>, slow: number): BallResult | undefined {
+export function ballFlight(m: Motion, marks: BallMarks, ball: NonNullable<Technique['ball']>, slow: number, hit?: number): BallResult | undefined {
   const { a, b } = marks;
   if (!a || !b) return undefined;
   const [first, last] = a.t <= b.t ? [a, b] : [b, a];
@@ -86,10 +99,13 @@ export function ballFlight(m: Motion, marks: BallMarks, ball: NonNullable<Techni
   if (dt < 0.004) return undefined;
   const [p, q] = [m.marked(first), m.marked(last)];
   const [dx, dy] = [q.x - p.x, q.y - p.y];
-  const speed = Math.hypot(dx, dy) / dt;
+  // Between the marks it was already falling; this is how it left the hand or foot.
+  const since = hit === undefined ? 0 : Math.min(0.3, Math.max(0, (first.t + last.t) / 2 / slow - hit));
+  const [vx, vy] = [dx / dt, dy / dt + 9.81 * since];
+  const speed = Math.hypot(vx, vy);
   // Faster than any ball ever kicked or hit: a wrong mark.
   if (speed < 1 || speed > 60) return undefined;
-  const angle = (Math.atan2(dy, Math.abs(dx)) * 180) / Math.PI;
+  const angle = (Math.atan2(vy, Math.abs(vx)) * 180) / Math.PI;
   return { speed, angle, carry: ball.carry ? carry(speed, angle, ball.diameterCm / 100, ball.massKg) : undefined };
 }
 
@@ -139,7 +155,7 @@ export const analyse = (tech: Technique, track: Track | undefined, o: Judge): An
 
 function judge(tech: Technique, track: Track | undefined, o: Judge): Analysis {
   const own = answered(tech, o.answers);
-  const base = (problem?: Problem): Analysis => ({ moments: {}, missed: [], checks: own, ...sum(tech, own), problem });
+  const base = (problem?: Problem): Analysis => ({ moments: {}, missed: [], checks: own, ...sum(tech, own), problem, rules: RULES });
   const rules = tech.motion;
   if (!rules || !track) return base();
   const slow = o.slow ?? 1;
@@ -164,7 +180,7 @@ function judge(tech: Technique, track: Track | undefined, o: Judge): Analysis {
   const whip = () => m.most((t) => m.speed(joint, t) * (1 - Math.abs(t - mark) / 0.4), mark - 0.25, mark + 0.25)?.t ?? peak.t;
   const find = { mark: () => mark, speed: () => peak.t, height: () => highest(mark - 0.2, mark + 0.2), whip: () => { const t = whip(); return highest(t - 0.06, t + 0.06); } };
   const found = byHand ? mark : find[rules.hitBy]();
-  const moments: Record<string, number> & { hit: number } = { hit: o.fixed?.hit ?? found };
+  const moments: Record<string, number> & { hit: number } = { hit: o.fixed?.hit ?? (byHand || o.ball?.hit === undefined ? found : o.ball.hit / slow) };
   const guard = <T>(run: () => T): T | undefined => { try { return run(); } catch (e) { if (e instanceof Unseen) return undefined; throw e; } };
   if (!byHand && guard(() => rules.looksRight(m, moments.hit)) === false) return base('other');
   for (const r of rules.moments) {
@@ -173,6 +189,9 @@ function judge(tech: Technique, track: Track | undefined, o: Judge): Analysis {
   }
   if (o.ball?.rest) m.ball = m.marked(o.ball.rest);
 
+  const ball = tech.ball && o.ball && !byHand ? ballFlight(m, o.ball, tech.ball, slow, moments.hit) : undefined;
+  m.flight = ball;
+
   const missed: Analysis['missed'] = [];
   const checks: CheckResult[] = [];
   const take = (x: Measure) => {
@@ -180,7 +199,7 @@ function judge(tech: Technique, track: Track | undefined, o: Judge): Analysis {
     if (why) return void missed.push({ id: x.id, why });
     if (x.minFps && m.fps < x.minFps) return void missed.push({ id: x.id, why: 'fps' });
     const value = guard(() => x.value(m, moments));
-    if (value === undefined || !Number.isFinite(value)) return void missed.push({ id: x.id, why: byHand && rules.moments.some((r) => moments[r.id] === undefined) ? 'moment' : 'unseen' });
+    if (value === undefined || !Number.isFinite(value)) return void missed.push({ id: x.id, why: x.ball ? 'ball' : byHand && rules.moments.some((r) => moments[r.id] === undefined) ? 'moment' : 'unseen' });
     const good = rangeFor(x.good, o.aim);
     checks.push({ id: x.id, part: x.part, value, score: points(value, good, rangeFor(x.limit, o.aim)), side: value < good[0] ? 'low' : value > good[1] ? 'high' : 'ok', weight: x.weight ?? 1 });
   };
@@ -188,7 +207,7 @@ function judge(tech: Technique, track: Track | undefined, o: Judge): Analysis {
   const all = [...checks, ...own];
   return {
     moments, missed, checks: all, ...sum(tech, all),
-    ball: tech.ball && o.ball ? ballFlight(m, o.ball, tech.ball, slow) : undefined,
-    hint: m.frontal > 0.7 ? 'front' : missed.some((x) => x.why === 'fps') ? 'fps' : undefined,
+    ball, rules: RULES, front: m.frontal > 0.7,
+    hint: missed.some((x) => x.why === 'ball') ? 'ball' : m.feet < 0.7 ? 'cut' : m.frontal > 0.7 ? 'front' : missed.some((x) => x.why === 'fps') ? 'fps' : undefined,
   };
 }

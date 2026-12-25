@@ -14,10 +14,13 @@ const SEEN = 0.25;
 /** Longest hole that is filled in, in seconds. */
 const GAP = 0.15;
 const SMOOTH = 0.016;
+const EDGE = 0.01;
 
 /** Thrown when a joint can't be seen well enough; the measure is then left out. */
 export class Unseen extends Error {}
 
+/** Outside the picture the model only guesses. */
+const inside = (p: Vec) => p.x > -EDGE && p.x < 1 + EDGE && p.y > -EDGE && p.y < 1 + EDGE;
 const percentile = (list: number[], q: number) => [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * q))];
 const deg = (r: number) => (r * 180) / Math.PI;
 
@@ -35,8 +38,11 @@ export class Motion {
   readonly direction: 1 | -1;
   /** Where the ball lies before it is hit, once the person marked it. */
   ball?: Vec;
+  /** The ball after the hit, when it was found or marked: metres per second and degrees. */
+  flight?: { speed: number; angle: number };
   private readonly slow: number;
-  private readonly metre: number;
+  /** Pixels of the video for one metre at the person. */
+  readonly metre: number;
   private readonly ground: number;
   private readonly w: number;
   private readonly h: number;
@@ -89,7 +95,7 @@ export class Motion {
       const f = after > before ? (this.times[k] - this.times[before]) / (this.times[after] - this.times[before]) : 0;
       x[k] = (a.x + (b.x - a.x) * f) * this.w;
       y[k] = (a.y + (b.y - a.y) * f) * this.h;
-      v[k] = p ? p.v : this.times[after] - this.times[before] <= GAP && after > before ? Math.min(a.v, b.v) : 0;
+      v[k] = p ? (inside(p) ? p.v : 0) : this.times[after] - this.times[before] <= GAP && after > before ? Math.min(a.v, b.v) : 0;
     }
     const soft = (src: Float64Array) => src.map((_, k) => {
       let sum = 0; let weight = 0;
@@ -117,6 +123,10 @@ export class Motion {
     return Array.from({ length: POINTS }, (_, i) => ({ x: this.x[i][a] + (this.x[i][b] - this.x[i][a]) * f, y: this.y[i][a] + (this.y[i][b] - this.y[i][a]) * f, v: Math.min(this.v[i][a], this.v[i][b]) }));
   }
   get picture() { return { w: this.w, h: this.h }; }
+  /** Fastest over a stretch of time: single pictures jump. */
+  fastest = (j: Joint, from: number, to: number) => this.most((t) => this.speed(j, t), from, to)?.value;
+  /** Part of the pictures with both feet in them. */
+  get feet() { const all = (['left', 'right'] as const).map((s) => this.v[pointOf('ankle', s)]); return this.times.filter((_, k) => all.every((v) => v[k] > 0)).length / this.times.length; }
 
   get start() { return this.times[0]; }
   get end() { return this.times.at(-1)!; }
@@ -126,6 +136,13 @@ export class Motion {
     const [who, limb] = j.split('.') as ['main' | 'other', Limb];
     const side = (who === 'main') === (this.side === 'left') ? 'left' : 'right';
     return pointOf(limb, side);
+  }
+
+  /** Where a joint is in the picture, in pixels, also when it is hard to see. */
+  pixel(j: Joint, t: number): Vec | undefined {
+    const i = this.index(j);
+    const [a, b, f] = this.around(t);
+    return this.v[i][a] || this.v[i][b] ? { x: this.x[i][a] + (this.x[i][b] - this.x[i][a]) * f, y: this.y[i][a] + (this.y[i][b] - this.y[i][a]) * f } : undefined;
   }
 
   private around(t: number): [number, number, number] {

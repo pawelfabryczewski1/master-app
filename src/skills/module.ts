@@ -1,7 +1,7 @@
 // Training: choose a sport, then a technique; film it, see what to work on, train it, test it, watch it improve.
 import { lazy } from 'react';
 import type { AppModule, ModuleRoute } from '../core/modules';
-import { MODULE, TABLES, tidy } from './data';
+import { MODULE, TABLES, judgeAgain, tidy } from './data';
 import { ProgressPage, states, TodayProgress, TodayQuick, TodayWeek, TrainingSettings, useTrainingSummary } from './overview';
 import { SportPage, SportsPage } from './pages/SportsPage';
 import { todayItems } from './plan';
@@ -39,5 +39,5 @@ export const skillsModule: AppModule = {
   settings: [{ id: 'training', title: w.settings.title, Component: TrainingSettings, useSummary: useTrainingSummary }],
   tables: TABLES,
   notInBackup: ['videos'],
-  start: tidy,
+  start: async () => { await tidy(); await judgeAgain(); },
 };

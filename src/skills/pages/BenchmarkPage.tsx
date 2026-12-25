@@ -74,9 +74,9 @@ function Prepare({ data, b, blob, onDone }: { data: SkillData; b: Benchmark; blo
   const at = useRef(b.mark ?? 0);
   const remove = useDelete(b);
   if (follow !== undefined && blob) {
-    return <FollowFlow blob={blob} mark={follow} before={tech.film.before} after={tech.film.after} slow={facts.slow} back={() => { setMark(follow); setFollow(undefined); }} onDone={async (r) => {
+    return <FollowFlow blob={blob} tech={tech} side={facts.side} heightCm={facts.heightCm ?? SOME_HEIGHT} mark={follow} slow={facts.slow} back={() => { setMark(follow); setFollow(undefined); }} onDone={async (r) => {
       await saveTrack(b.id, r.track);
-      await judgeBenchmark(tech, b, data.skill?.aim, { ...facts, mark: follow, fps: r.track.fps, poster: r.poster, camera: r.moving ? 'moving' : 'still', cut: r.cut, fixed: undefined, direction: undefined });
+      await judgeBenchmark(tech, b, data.skill?.aim, { ...facts, mark: follow, fps: r.track.fps, poster: r.poster, camera: r.moving ? 'moving' : 'still', cut: r.cut, ball: r.ball, fixed: undefined, direction: undefined });
       onDone();
     }} />;
   }
