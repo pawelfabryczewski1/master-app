@@ -4,7 +4,7 @@ import { moduleTable, type Stored } from '../core/data/db';
 import { repo } from '../core/data/repo';
 import type { TablesVersion } from '../core/modules';
 import type { Analysis, Answer, BallMarks } from './analysis/score';
-import { analyse } from './analysis/score';
+import { analyse, RULES } from './analysis/score';
 import type { Track } from './analysis/track';
 import { own, withOwn, type OwnTechnique } from './own';
 import type { Place, Sport, Technique } from './types';
@@ -102,6 +102,14 @@ export async function rejudge(tech: Technique, clip: Clip, change: Partial<Pick<
   const result = analyse(tech, await trackOf(clip.id), { ...c, mark: c.mark ?? 0 });
   await clips.update(clip.id, { ...change, status: 'done', result });
   return result;
+}
+
+/** At every start: clips judged by older rules are judged again, so that scores can be compared. */
+export async function judgeAgain(): Promise<void> {
+  const old = (await clips.list()).filter((c) => c.status === 'done' && c.result && c.result.rules !== RULES);
+  if (!old.length) return;
+  const sports = await allSports();
+  for (const c of old) { const found = techniqueOf(sports, c.key); if (found) await rejudge(found.tech, c); }
 }
 
 export async function videoRoom(): Promise<{ count: number; bytes: number }> {

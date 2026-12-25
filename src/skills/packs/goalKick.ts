@@ -25,7 +25,7 @@ export const goalKick: Technique = {
       'One kick per clip. Choose 60 pictures per second if your phone offers it.',
     ],
   },
-  ball: { diameterCm: 22, massKg: 0.43, lies: true, carry: true },
+  ball: { diameterCm: 22, massKg: 0.43, lies: true, find: true, carry: true },
   parts: [
     { id: 'runup', name: 'Run-up', about: 'A steady, quickening approach with a long last step.' },
     { id: 'plant', name: 'Plant foot', weight: 1.2, about: 'The standing foot next to the ball, on a slightly bent knee.' },

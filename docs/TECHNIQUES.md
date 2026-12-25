@@ -16,6 +16,8 @@ Nothing else changes: the screens, Today, sessions, progress and the TV read the
 | `motion.looksRight` | A rough look whether it is this technique at all. If not, there is no score |
 | `motion.moments` | Other key moments, found relative to the hit |
 | `motion.measures` | A number with a good range and a limit (one per aim if needed), and what to say when it is low, right or high |
+| `ball.find` | The app looks for the ball after the hit. For techniques where it flies forward and away |
+| `ball: true` in a measure | Uses the speed of the ball (`m.flight`). Without a ball it is left out and the person is told |
 | `questions` | What a camera can't see |
 | `drills` | For each part and place (field, wall, home), plus `warmup` and `whole` |
 | `tests` | Tries with points or with a number |

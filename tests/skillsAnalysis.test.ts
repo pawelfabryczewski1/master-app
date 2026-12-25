@@ -159,12 +159,12 @@ describe('volleyball', () => {
 
 describe('numbers', () => {
   it('score falls evenly between the good range and the limit', () => {
-    expect([10, 20, 15, 5, 0, 25, 30, 99].map((v) => points(v, [10, 20], [0, 30]))).toEqual([100, 100, 100, 60, 20, 60, 20, 20]);
+    expect([10, 20, 15, 5, 0, 25, 30, 99].map((v) => points(v, [10, 20], [0, 30]))).toEqual([100, 100, 100, 50, 0, 50, 0, 0]);
   });
   it('ball speed, angle and flight come from two marks', () => {
     const f = film(goalKick);
     const v = 25; const angle = 35; const dt = 0.05;
-    const at = (t: number) => ({ ...f.at((v * t * Math.cos((angle * Math.PI) / 180)) / 1.8, 0.06 + (v * t * Math.sin((angle * Math.PI) / 180)) / 1.8), t: f.mark + t });
+    const at = (t: number) => ({ ...f.at((v * t * Math.cos((angle * Math.PI) / 180)) / 1.8, 0.06 + (v * t * Math.sin((angle * Math.PI) / 180) - 0.5 * 9.81 * t * t) / 1.8), t: f.mark + t });
     const a = judge(goalKick, {}, { ball: { rest: f.at(0, 0.06), a: at(0.01), b: at(0.01 + dt) } });
     expect(a.ball!.speed).toBeGreaterThan(23); expect(a.ball!.speed).toBeLessThan(27);
     expect(a.ball!.angle).toBeCloseTo(angle, 0);

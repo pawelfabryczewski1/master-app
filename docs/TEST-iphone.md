@@ -17,6 +17,8 @@ These need real devices, so no automated test covers them.
 - [ ] Sports → Soccer → Goal kick → **Film yourself**: the camera opens, also from the home screen icon. Filming stops by itself.
 - [ ] **Analyse**: note how long it takes. The lines follow your body, also in the fast part of the swing.
 - [ ] **Choose a video** with a clip from the Camera app at 60 pictures per second, and with a slow-motion clip. The number of pictures and the slow-motion setting are right.
+- [ ] The replay shows the video, not only the lines, also in battery saver mode (then after a tap on **Show the video**).
+- [ ] The blue rings are on the ball. **Mark again**: the enlarged picture moves with the finger, and the ring is easy to put on the ball.
 - [ ] The marked moment of the hit is right. If not, move it and see the numbers change.
 - [ ] Does the advice match what a coach says about the same kick?
 - [ ] Volleyball, one real clip each of jump serve, forearm pass, overhead set and spike: the lines follow the body in the air, take-off and landing are at the right pictures, and the advice fits.

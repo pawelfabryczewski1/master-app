@@ -18,7 +18,7 @@ export const floatServe: Technique = {
       'One serve per clip. Choose 60 pictures per second if your phone offers it.',
     ],
   },
-  ball: { diameterCm: 21, massKg: 0.27, lies: false, carry: false },
+  ball: { diameterCm: 21, massKg: 0.27, lies: false, find: true, carry: false },
   parts: [
     { id: 'toss', name: 'Toss', weight: 1.2, about: 'Low, without spin, in front of your hitting shoulder.' },
     { id: 'step', name: 'Step', about: 'One step onto the front foot carries your weight into the ball.' },
@@ -27,12 +27,12 @@ export const floatServe: Technique = {
     { id: 'finish', name: 'Short finish', weight: 0.8, about: 'The hand stops after the ball, so it doesn\'t spin.' },
   ],
   motion: {
-    forward: 'feet', hitJoint: 'wrist', hitBy: 'height', minSpeed: 3,
+    forward: 'feet', hitJoint: 'wrist', hitBy: 'whip', minSpeed: 2.5,
     // The hand meets the ball above the head.
     looksRight: (m, hit) => m.at('main.wrist', hit).y > m.at('nose', hit).y,
     moments: [
-      { id: 'toss', label: 'Toss', find: (m, at) => m.most((t) => m.at('other.wrist', t).y, at.hit - 1.3, at.hit - 0.15)?.t },
-      { id: 'draw', label: 'Arm drawn', find: (m, at) => m.least((t) => m.at('main.elbow', t).x - m.mid('shoulder', t).x, at.hit - 0.7, at.hit - 0.05)?.t },
+      { id: 'toss', label: 'Toss', find: (m, at) => m.most((t) => m.at('other.wrist', t).y, at.hit - 1.3, at.hit - 0.25)?.t },
+      { id: 'draw', label: 'Arm drawn', find: (m, at) => m.least((t) => m.at('main.elbow', t).x - m.mid('shoulder', t).x, at.hit - 0.5, at.hit - 0.05)?.t },
       { id: 'step', label: 'Front foot down', find: (m, at) => m.planted('other', at.hit, 0.8) },
     ],
     measures: [
@@ -51,7 +51,7 @@ export const floatServe: Technique = {
         high: 'The ball is in the air for a long time. Toss it lower: just above the height where you hit it.',
       },
       {
-        id: 'length', part: 'step', label: 'Length of the step', unit: '% of height', good: [18, 48], limit: [2, 75],
+        id: 'length', part: 'step', label: 'Length of the step', unit: '% of height', good: [21, 48], limit: [6, 75],
         value: (m, at) => (Math.abs(m.at('other.ankle', at.hit).x - m.at('main.ankle', at.hit).x) / m.height) * 100,
         low: 'Your feet are close together when you hit. Take one clear step onto the front foot.',
         ok: 'A clear, controlled step.',
@@ -98,6 +98,21 @@ export const floatServe: Technique = {
         low: 'You hit the ball above or behind your head. Toss it a little further forward.',
         ok: 'You meet the ball just in front of your shoulder.',
         high: 'You reach far forward for the ball. Toss it closer to you.',
+      },
+      {
+        id: 'arm-speed', part: 'contact', label: 'Speed of the hand at the ball', unit: 'm/s', good: [5, 14], limit: [2, 20],
+        value: (m, at) => m.fastest('main.wrist', at.hit - 0.08, at.hit + 0.06),
+        low: 'Your arm is slow, so it pushes the ball instead of hitting it. Draw it back and swing fast through the ball.',
+        ok: 'Your arm is fast at the ball.',
+        high: 'Your arm is very fast for a float serve. Control comes first.',
+      },
+      // Below about 10 m/s no ball gets from the end line over the net, whatever the angle. Elite players: 15 to 19 m/s.
+      {
+        id: 'power', part: 'contact', label: 'Speed of the ball', unit: 'm/s', good: [12, 22], limit: [5, 30], weight: 2, ball: true,
+        value: (m) => m.flight?.speed,
+        low: 'The ball leaves your hand slowly. From behind the end line it needs about 40 km/h to cross the net safely.',
+        ok: 'The ball leaves your hand with good speed.',
+        high: 'The ball is very fast for a float serve, so it hardly floats.',
       },
       {
         id: 'stop', part: 'finish', label: 'Drop of the hand after the ball', unit: '% of height', good: [-10, 32], limit: [-20, 65],
@@ -164,7 +179,7 @@ export const floatServe: Technique = {
     { t: -0.68, on: 'main', foot: -0.2, back: 6, main: [6, 10], other: [16, 14], mainArm: [170, 10], otherArm: [125, 15], ball: [0.32, 1.12] },
     { t: -0.42, on: 'main', foot: -0.2, back: 8, main: [2, 8], other: [30, 24], mainArm: [262, -80], otherArm: [135, 8], ball: [0.32, 1.42] },
     { t: -0.24, on: 'main', foot: -0.2, lift: 0.02, back: 8, main: [-8, 8], other: [22, 14], mainArm: [258, -98], otherArm: [120, 10], ball: [0.31, 1.45] },
-    { t: -0.1, on: 'other', foot: 0.16, back: 3, main: [-16, 14], other: [14, 14], mainArm: [225, -85], otherArm: [80, 30], ball: [0.3, 1.32] },
+    { t: -0.1, on: 'other', foot: 0.16, back: 3, main: [-16, 14], other: [14, 14], mainArm: [238, -95], otherArm: [80, 30], ball: [0.3, 1.32] },
     { t: 0, on: 'other', foot: 0.16, back: -3, main: [-18, 16], other: [5, 8], mainArm: [172, -8], otherArm: [35, 60], ball: [0.28, 1.23] },
     { t: 0.12, on: 'other', foot: 0.16, back: -6, main: [-18, 22], other: [1, 6], mainArm: [138, 4], otherArm: [15, 70], ball: [1.3, 1.36] },
     { t: 0.35, on: 'other', foot: 0.16, back: -5, main: [-12, 24], other: [1, 6], mainArm: [105, 15], otherArm: [15, 60], ball: [3, 1.5] },
