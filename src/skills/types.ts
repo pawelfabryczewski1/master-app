@@ -32,6 +32,8 @@ export interface Measure {
   /** Lowest points from here on. */
   limit: Ranges;
   weight?: number;
+  /** What a video of someone else must tell to be measured: a side view, a still camera, a known slow motion, or all of it. From the unit when missing. */
+  needs?: 'angle' | 'length' | 'time' | 'speed';
   /** Too fast for normal video: measured only from this many pictures per second. */
   minFps?: number;
   /** What to say below, inside and above the good range. */
@@ -118,6 +120,8 @@ export interface Technique {
     moments: MomentRule[];
     measures: Measure[];
   };
+  /** Techniques without `motion`: moments people mark themselves, to line up two videos. */
+  moments?: { id: string; label: string }[];
   questions: Question[];
   drills: Drill[];
   tests: SkillTest[];

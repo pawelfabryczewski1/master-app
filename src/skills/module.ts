@@ -24,6 +24,7 @@ export const skillsModule: AppModule = {
     page('/sports/edit/:id', OwnPage),
     page('/sports/clips/:id', lazy(() => import('./pages/ClipPage').then((m) => ({ default: m.ClipPage })))),
     page('/sports/clips/:id/compare', lazy(() => import('./pages/ComparePage').then((m) => ({ default: m.ComparePage })))),
+    page('/sports/benchmarks/:id', lazy(() => import('./pages/BenchmarkPage').then((m) => ({ default: m.BenchmarkPage })))),
     page('/sports/record/:sport/:tech', lazy(() => import('./pages/RecordPage').then((m) => ({ default: m.RecordPage }))), { fullScreen: true }),
     page('/sports/sessions/:id', lazy(() => import('./pages/SessionPage').then((m) => ({ default: m.SessionPage }))), { fullScreen: true }),
     page('/sports/tests/:id', lazy(() => import('./pages/TestPage').then((m) => ({ default: m.TestPage }))), { fullScreen: true }),

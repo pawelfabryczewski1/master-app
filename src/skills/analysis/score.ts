@@ -10,6 +10,8 @@ const POINTS: Record<Answer, number> = { yes: 100, partly: 60, no: 25 };
 const LOWEST = 20;
 
 export type Problem = 'noBody' | 'lost' | 'small' | 'front' | 'slow' | 'other';
+/** Why a measure was left out. The last four happen only in videos of others: camera moved, speed or height not known, moment not marked. */
+export type Missing = 'unseen' | 'fps' | 'camera' | 'slow' | 'height' | 'moment';
 export interface CheckResult { id: string; part: string; score: number; value?: number; side: 'low' | 'ok' | 'high'; weight: number }
 export interface BallResult { speed: number; angle: number; carry?: number }
 export interface Analysis {
@@ -17,7 +19,7 @@ export interface Analysis {
   moments: Record<string, number>;
   checks: CheckResult[];
   /** Measures left out: not visible, or too few pictures per second. */
-  missed: { id: string; why: 'unseen' | 'fps' }[];
+  missed: { id: string; why: Missing }[];
   parts: Record<string, number>;
   total?: number;
   focus?: string;
@@ -99,36 +101,74 @@ export interface Judge extends Omit<MotionOptions, 'forward'> {
   fixed?: Record<string, number>;
   ball?: BallMarks;
   answers?: Record<string, Answer>;
+  /** Set for videos that were not filmed for this app. What is unknown is never guessed: those measures are left out. */
+  foreign?: { /** The camera moved. */ moving: boolean; noSlow: boolean; noHeight: boolean };
 }
 
-export function analyse(tech: Technique, track: Track | undefined, o: Judge): Analysis {
+const NEEDS: Record<Measure['unit'], NonNullable<Measure['needs']>> = { '°': 'angle', '% of height': 'length', cm: 'length', s: 'time', 'm/s': 'speed' };
+/** What a video can't tell. */
+function blocked(m: Measure, f: NonNullable<Judge['foreign']>): Missing | undefined {
+  const needs = m.needs ?? NEEDS[m.unit];
+  if (f.moving && (needs === 'length' || needs === 'speed')) return 'camera';
+  if (f.noSlow && (needs === 'time' || needs === 'speed')) return 'slow';
+  if (f.noHeight && (m.unit === 'cm' || m.unit === 'm/s')) return 'height';
+  return undefined;
+}
+/** Possible speeds of a slow motion nobody knows. */
+const SPEEDS = [1, 2, 4, 8];
+/** Degrees or percent that a value may differ between them and still be trusted. */
+const STEADY = 6;
+
+/** Judged once for every possible speed. Only what comes out the same each time counts. */
+function anySpeed(tech: Technique, track: Track, o: Judge): Analysis {
+  const real = (at: Record<string, number> | undefined, by: number) => at && Object.fromEntries(Object.entries(at).map(([k, t]) => [k, t / by]));
+  const all = SPEEDS.map((slow) => judge(tech, track, { ...o, slow, fixed: real(o.fixed, slow) }));
+  const first = all[0];
+  const checks: CheckResult[] = [];
+  const missed = [...first.missed];
+  for (const c of first.checks) {
+    const same = all.map((a) => a.checks.find((x) => x.id === c.id)?.value);
+    if (c.value === undefined || same.every((v) => v !== undefined && Math.abs(v - c.value!) <= STEADY)) checks.push(c);
+    else missed.push({ id: c.id, why: 'slow' });
+  }
+  return { ...first, checks, missed, ...sum(tech, checks) };
+}
+
+export const analyse = (tech: Technique, track: Track | undefined, o: Judge): Analysis =>
+  (track && tech.motion && o.foreign?.noSlow ? anySpeed(tech, track, o) : judge(tech, track, o));
+
+function judge(tech: Technique, track: Track | undefined, o: Judge): Analysis {
   const own = answered(tech, o.answers);
   const base = (problem?: Problem): Analysis => ({ moments: {}, missed: [], checks: own, ...sum(tech, own), problem });
   const rules = tech.motion;
   if (!rules || !track) return base();
   const slow = o.slow ?? 1;
 
+  const foreign = o.foreign;
+  // Then speeds and heights in the picture say nothing, so only marked moments count.
+  const byHand = !!foreign && (foreign.moving || foreign.noSlow);
   let m: Motion;
-  try { m = new Motion(track, { ...o, forward: rules.forward }); } catch (e) { if (e instanceof Unseen) return base('noBody'); throw e; }
+  try { m = new Motion(track, { ...o, forward: foreign?.moving ? 'feet' : rules.forward }); } catch (e) { if (e instanceof Unseen) return base('noBody'); throw e; }
   if (m.found < 0.6) return base('lost');
-  if (m.size < 0.2) return base('small');
+  // Others are followed in an enlarged piece of the picture, so they may be smaller.
+  if (m.size < (foreign ? 0.08 : 0.2)) return base('small');
   if (m.frontal > 0.85) return base('front');
 
   const mark = o.mark / slow;
   const joint = `main.${rules.hitJoint}` as const;
   const peak = m.most((t) => m.speed(joint, t), mark - 0.25, mark + 0.25);
   if (!peak) return base('noBody');
-  if (peak.value < rules.minSpeed && m.fps >= 24) return base('slow');
+  if (!byHand && peak.value < rules.minSpeed && m.fps >= 24) return base('slow');
   const highest = (from: number, to: number) => m.most((t) => m.at(joint, t).y, from, to)?.t ?? peak.t;
   // The arms also swing up fast at take-off, so moments near the mark count more.
   const whip = () => m.most((t) => m.speed(joint, t) * (1 - Math.abs(t - mark) / 0.4), mark - 0.25, mark + 0.25)?.t ?? peak.t;
   const find = { mark: () => mark, speed: () => peak.t, height: () => highest(mark - 0.2, mark + 0.2), whip: () => { const t = whip(); return highest(t - 0.06, t + 0.06); } };
-  const found = find[rules.hitBy]();
+  const found = byHand ? mark : find[rules.hitBy]();
   const moments: Record<string, number> & { hit: number } = { hit: o.fixed?.hit ?? found };
   const guard = <T>(run: () => T): T | undefined => { try { return run(); } catch (e) { if (e instanceof Unseen) return undefined; throw e; } };
-  if (guard(() => rules.looksRight(m, moments.hit)) === false) return base('other');
+  if (!byHand && guard(() => rules.looksRight(m, moments.hit)) === false) return base('other');
   for (const r of rules.moments) {
-    const t = o.fixed?.[r.id] ?? guard(() => r.find(m, moments));
+    const t = o.fixed?.[r.id] ?? (byHand ? undefined : guard(() => r.find(m, moments)));
     if (t !== undefined) moments[r.id] = t;
   }
   if (o.ball?.rest) m.ball = m.marked(o.ball.rest);
@@ -136,9 +176,11 @@ export function analyse(tech: Technique, track: Track | undefined, o: Judge): An
   const missed: Analysis['missed'] = [];
   const checks: CheckResult[] = [];
   const take = (x: Measure) => {
+    const why = foreign && blocked(x, foreign);
+    if (why) return void missed.push({ id: x.id, why });
     if (x.minFps && m.fps < x.minFps) return void missed.push({ id: x.id, why: 'fps' });
     const value = guard(() => x.value(m, moments));
-    if (value === undefined || !Number.isFinite(value)) return void missed.push({ id: x.id, why: 'unseen' });
+    if (value === undefined || !Number.isFinite(value)) return void missed.push({ id: x.id, why: byHand && rules.moments.some((r) => moments[r.id] === undefined) ? 'moment' : 'unseen' });
     const good = rangeFor(x.good, o.aim);
     checks.push({ id: x.id, part: x.part, value, score: points(value, good, rangeFor(x.limit, o.aim)), side: value < good[0] ? 'low' : value > good[1] ? 'high' : 'ok', weight: x.weight ?? 1 });
   };

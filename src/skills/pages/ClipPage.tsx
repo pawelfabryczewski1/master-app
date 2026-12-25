@@ -6,7 +6,7 @@ import { EmptyState } from '../../core/ui/EmptyState';
 import { Choice } from '../../core/ui/controls';
 import { toast } from '../../core/ui/toastStore';
 import { useTvShow } from '../../core/tv/show';
-import { clips, pathOf, rejudge, saveTrack, trackOf, videoOf, type Clip } from '../data';
+import { benchmarkFrom, clips, pathOf, rejudge, saveTrack, trackOf, videoOf, type Clip } from '../data';
 import type { Answer, BallMarks, CheckResult } from '../analysis/score';
 import type { Vec } from '../analysis/motion';
 import type { Track } from '../analysis/track';
@@ -15,9 +15,11 @@ import type { Technique } from '../types';
 import { BigScore, Card, LevelTag, Meter, Page, Ring, label, primary, secondary } from '../ui/bits';
 import { drawBody, Replay, type ReplayHandle, type Spot } from '../ui/Replay';
 import { ScoreShape } from '../ui/ScoreShape';
+import { format } from '../ui/format';
+import { FollowFlow } from '../ui/FollowFlow';
 import { drawable } from '../ui/shape';
 import { useSkill, type SkillData } from '../useSkill';
-import { when } from './FilmTab';
+import { ImportButton, when } from './FilmTab';
 
 const c = w.clip;
 
@@ -55,6 +57,7 @@ function Prepare({ data, clip, blob, onDone }: { data: SkillData; clip: Clip; bl
   const mark = useRef(clip.mark ?? 0);
   const [slow, setSlow] = useState(String(clip.slow));
   const [state, setState] = useState<'mark' | 'loading' | 'working' | 'failed'>('mark');
+  const [who, setWho] = useState<number>();
   const [done, setDone] = useState(0);
   const picture = useRef<HTMLCanvasElement>(null);
   const stop = useRef<AbortController>(undefined);
@@ -91,6 +94,14 @@ function Prepare({ data, clip, blob, onDone }: { data: SkillData; clip: Clip; bl
   };
   const self = async () => { await rejudge(tech, clip, { mark: mark.current, slow: Number(slow) }); onDone(); };
 
+  // Others are in the picture: choose one, then follow only them.
+  if (who !== undefined && blob) {
+    return <FollowFlow back={() => setWho(undefined)} blob={blob} mark={who} before={tech.film.before} after={tech.film.after} slow={Number(slow)} onDone={async (r) => {
+      await saveTrack(clip.id, r.track);
+      await rejudge(tech, clip, { mark: who, slow: Number(slow), fps: r.track.fps, poster: r.poster, fixed: undefined, ball: undefined });
+      onDone();
+    }} />;
+  }
   const busy = state === 'loading' || state === 'working';
   return (
     <Page back={tech.name} backTo={pathOf(clip.key, 'film')} title={busy ? (state === 'loading' ? c.loading : c.working) : c.prepare(tech.hit)} sub={busy ? undefined : tech.motion?.hitBy === 'mark' ? c.prepareExact : c.prepareHelp}>
@@ -104,6 +115,7 @@ function Prepare({ data, clip, blob, onDone }: { data: SkillData; clip: Clip; bl
         <div><Choice label={c.speed} value={slow} onChange={setSlow} options={[['1', c.speeds[0]], ['4', c.speeds[1]], ['8', c.speeds[2]]]} /><p className="mt-1 text-sm text-muted">{c.speedHelp}</p></div>
         <div className="space-y-2">
           <button type="button" className={primary} disabled={!blob} onClick={() => void run()}>{state === 'failed' ? c.again : c.analyse}</button>
+          <button type="button" className={secondary} disabled={!blob} onClick={() => setWho(mark.current)}>{w.model.choosePerson}</button>
           <button type="button" className={secondary} onClick={() => void self()}>{c.self}</button>
           <button type="button" className="min-h-12 w-full font-semibold text-danger" onClick={() => void remove()}>{c.delete}</button>
         </div>
@@ -113,7 +125,6 @@ function Prepare({ data, clip, blob, onDone }: { data: SkillData; clip: Clip; bl
 }
 
 const ANSWERS: Answer[] = ['yes', 'partly', 'no'];
-const format = (v: number, unit: string) => (unit === 'm/s' ? `${Math.round(v * 3.6)} km/h` : unit === 's' ? `${v.toFixed(2)} s` : unit === '°' ? `${Math.round(v)}°` : unit === '% of height' ? `${Math.round(v)} % of your height` : `${Math.round(v)} ${unit}`);
 const words = (tech: Technique, x: CheckResult): string | undefined => {
   const m = tech.motion?.measures.find((q) => q.id === x.id);
   return m ? m[x.side] : x.score < 100 ? tech.questions.find((q) => q.id === x.id)?.fix : undefined;
@@ -123,6 +134,7 @@ function Report({ data, clip, blob, track, onRedo }: { data: SkillData; clip: Cl
   const { tech } = data;
   const a = clip.result!;
   const player = useRef<ReplayHandle>(null);
+  const go = useNavigate();
   const replay = useRef<HTMLDivElement>(null);
   const remove = useDelete(clip);
   const [now, setNow] = useState(clip.mark ?? 0);
@@ -144,6 +156,9 @@ function Report({ data, clip, blob, track, onRedo }: { data: SkillData; clip: Cl
 
   const answer = (q: string, v: Answer) => rejudge(tech, clip, { answers: { ...clip.answers, [q]: v } });
   const move = async () => { await rejudge(tech, clip, { fixed: { ...clip.fixed, [picked]: now / clip.slow } }); toast(c.fixed); };
+  const example = async () => {
+    try { const id = await benchmarkFrom(clip, w.model.mine(when(clip.createdAt))); toast(w.model.used); go(`/sports/benchmarks/${id}`); } catch (e) { console.error(e); toast(w.film.noRoom); }
+  };
   const see = (id: string) => { setPicked(id); player.current?.go(a.moments[id] * clip.slow); };
 
   const startBall = () => { setDraft({}); setMarking(tech.ball!.lies ? 'rest' : 'a'); if (hit !== undefined) player.current?.go(hit - (tech.ball!.lies ? 0.1 : -0.01) * clip.slow); replay.current?.scrollIntoView({ block: 'start' }); };
@@ -203,7 +218,7 @@ function Report({ data, clip, blob, track, onRedo }: { data: SkillData; clip: Cl
                 {score !== undefined && !shape && <div className="mt-2"><Meter score={score} /></div>}
                 <ul className="mt-3 space-y-3">
                   {mine.map((x) => { const m = tech.motion!.measures.find((q) => q.id === x.id)!; return (
-                    <li key={x.id}><p className="flex justify-between gap-3 text-sm text-muted"><span>{m.label}</span><span className="shrink-0 font-semibold text-text tabular-nums">{format(x.value!, m.unit)}</span></p><p>{m[x.side]}</p></li>
+                    <li key={x.id}><p className="flex justify-between gap-3 text-sm text-muted"><span>{m.label}</span><span className="shrink-0 font-semibold text-text tabular-nums">{format(x.value!, m.unit, w.yourHeight)}</span></p><p>{m[x.side]}</p></li>
                   ); })}
                   {!a.problem && missed.map((x) => <li key={x.id} className="text-sm text-muted">{x.label}: {x.why === 'fps' ? c.needsFps : c.notSeen}</li>)}
                 </ul>
@@ -232,7 +247,9 @@ function Report({ data, clip, blob, track, onRedo }: { data: SkillData; clip: Cl
       )}
       <p className="text-sm text-muted">{w.estimate}</p>
       <div className="space-y-2">
+        {!data.benchmarks.length ? <ImportButton data={data} model /> : <Link to={`/sports/clips/${clip.id}/compare?with=${data.benchmarks[0].id}`} className={secondary}>{w.compare.bench}</Link>}
         {others.length > 0 && <Link to={`/sports/clips/${clip.id}/compare`} className={secondary}>{c.compare}</Link>}
+        {track && !a.problem && <button type="button" onClick={() => void example()} className={secondary}>{w.model.use}</button>}
         {onRedo && !a.problem && <button type="button" onClick={onRedo} className={secondary}>{c.again_}</button>}
         <button type="button" onClick={() => void remove()} className="min-h-12 w-full font-semibold text-danger">{c.delete}</button>
       </div>

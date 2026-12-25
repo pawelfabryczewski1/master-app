@@ -49,3 +49,11 @@ Why things are the way they are. Newest at the end.
 **23. The forearm pass uses the marked moment as it is.** A good pass is calm, so there is no fastest or highest point the app could find by itself.
 
 **24. Arms at the ball may be a little bent.** Measured players hit serves and spikes with 120 to 146° at the elbow, so 130° and more gets full points, also in the float serve (148° before).
+
+**25. Benchmarks are videos people bring themselves.** The app has no videos of professionals and loads none from links, for reasons of copyright. They stay on the phone, apart from one's own clips: they never count in progress, Today or the choice of drills.
+
+**26. What a benchmark video can't tell is left out, not guessed.** With a moving camera only angles (and times) count, and people mark the moments themselves. Unknown slow motion leaves out times and speeds, unknown height leaves out centimetres. Not being sure whether the camera moved counts as moving.
+
+**27. No score for "how similar to the professional".** Good ranges decide what matters: a difference inside the range is style, and where the benchmark is outside it, it is no model. Bodies differ, so copying is not the goal.
+
+**28. Benchmarks are followed in a cut-out around one person.** One's own clips keep the tracking they had, so earlier scores stay comparable, unless someone chooses a person there too.
