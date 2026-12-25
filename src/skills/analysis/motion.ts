@@ -1,10 +1,12 @@
 // A clip in metres and seconds, always moving to the right, with the kicking or hitting side called "main".
 // The packs measure with it. Distances come from the person's height, so they are estimates.
 import type { Joint, Limb } from '../types';
-import { point, pointOf, untangle, type Track } from './track';
+import { point, pointOf, POINTS, untangle, type Track } from './track';
 
 export interface Vec { x: number; y: number }
-export interface MotionOptions { heightCm: number; side: 'left' | 'right'; forward: 'travel' | 'feet'; /** 4 = filmed in slow motion that plays four times slower. */ slow?: number }
+export interface MotionOptions { heightCm: number; side: 'left' | 'right'; forward: 'travel' | 'feet'; /** 4 = filmed in slow motion that plays four times slower. */ slow?: number;
+  /** Where forward is, when the picture alone can't tell. */
+  direction?: 1 | -1 }
 
 /** Lengths between joints as parts of body height (Drillis and Contini): trunk, thigh, shank. */
 const CHAIN = 0.288 + 0.245 + 0.246;
@@ -77,7 +79,7 @@ export class Motion {
 
     const feet = (['left', 'right'] as const).flatMap((s) => [...this.y[pointOf('toe', s)], ...this.y[pointOf('heel', s)]]);
     this.ground = percentile(feet, 0.9);
-    this.direction = this.forward(o.forward);
+    this.direction = o.direction ?? this.forward(o.forward);
   }
 
   /** Fills short holes and takes the tremble out of one point. */
@@ -113,6 +115,14 @@ export class Motion {
     return (how === 'travel' && Math.abs(travel) > 0.3 * this.metre ? travel : feet) < 0 ? -1 : 1;
   }
 
+  /** Height of the body in pixels of the video. */
+  get tall() { return this.metre * this.height; }
+  /** All points at a time, in pixels of the video, and how well each is seen. */
+  pose(t: number): { x: number; y: number; v: number }[] {
+    const [a, b, f] = this.around(t);
+    return Array.from({ length: POINTS }, (_, i) => ({ x: this.x[i][a] + (this.x[i][b] - this.x[i][a]) * f, y: this.y[i][a] + (this.y[i][b] - this.y[i][a]) * f, v: Math.min(this.v[i][a], this.v[i][b]) }));
+  }
+  get picture() { return { w: this.w, h: this.h }; }
   /** Fastest over a stretch of time: single pictures jump. */
   fastest = (j: Joint, from: number, to: number) => this.most((t) => this.speed(j, t), from, to)?.value;
   /** Part of the pictures with both feet in them. */

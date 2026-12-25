@@ -4,6 +4,7 @@ import { moduleTable, type Stored } from '../core/data/db';
 import { repo } from '../core/data/repo';
 import type { TablesVersion } from '../core/modules';
 import type { Analysis, Answer, BallMarks } from './analysis/score';
+import { SOME_HEIGHT } from './analysis/compare';
 import { analyse, RULES } from './analysis/score';
 import type { Track } from './analysis/track';
 import { own, withOwn, type OwnTechnique } from './own';
@@ -13,6 +14,9 @@ export const MODULE = 'skills';
 export const TABLES: TablesVersion[] = [{
   version: 1,
   stores: { person: 'id', skills: 'id', clips: 'id, updatedAt', tracks: 'id', videos: 'id', sessions: 'id, updatedAt', results: 'id, updatedAt', own: 'id' },
+}, {
+  version: 2,
+  stores: { benchmarks: 'id, updatedAt' },
 }];
 
 /** How the scores of the parts are shown. */
@@ -36,6 +40,29 @@ export interface Clip extends Stored {
   answers?: Record<string, Answer>;
   result?: Analysis;
 }
+/** A video to compare with, for example of a professional. Never counted as one's own progress. */
+export interface Benchmark extends Stored {
+  key: string; name: string;
+  from: 'import' | 'clip';
+  status: 'new' | 'done';
+  side: 'left' | 'right';
+  /** Missing = not known, for these two. */
+  heightCm?: number; slow?: number;
+  /** Where forward is; asked when the camera moved. */
+  direction?: 1 | -1;
+  /** unsure counts as moving. */
+  camera: 'still' | 'moving' | 'unsure';
+  /** The view changes somewhere near the marked moment. */
+  cut?: boolean;
+  /** Seconds of the video. */
+  mark?: number;
+  fps?: number;
+  /** Real seconds; seconds of the video when `slow` isn't known. */
+  fixed?: Record<string, number>;
+  ball?: BallMarks;
+  poster?: Blob;
+  result?: Analysis;
+}
 export interface Session extends Stored {
   key: string; status: 'open' | 'done' | 'stopped'; place: Place; focus: string; drills: string[];
   /** Step of the session that is next. */
@@ -47,13 +74,14 @@ export interface TestResult extends Stored { key: string; test: string; values: 
 export const people = repo<Person>(MODULE, 'person');
 export const skills = repo<Skill>(MODULE, 'skills');
 export const clips = repo<Clip>(MODULE, 'clips');
+export const benchmarks = repo<Benchmark>(MODULE, 'benchmarks');
 export const sessions = repo<Session>(MODULE, 'sessions');
 export const results = repo<TestResult>(MODULE, 'results');
 export { own };
 
 interface VideoRow { id: string; blob: Blob; size: number }
 interface TrackRow { id: string; track: Track }
-/** Same id as the clip. Large, so apart from the list of clips; videos are not in the backup. */
+/** Same id as the clip or benchmark. Large, so apart from their lists; videos are not in the backup. */
 const videos = () => moduleTable<VideoRow>(MODULE, 'videos');
 const tracks = () => moduleTable<TrackRow>(MODULE, 'tracks');
 export const videoOf = async (id: string) => (await videos().get(id))?.blob;
@@ -94,6 +122,25 @@ export async function addClip(skill: Skill, heightCm: number, blob: Blob): Promi
   }
   return clip.id;
 }
+/** Stores a video to compare with. */
+export async function addBenchmark(skill: Skill, name: string, blob: Blob): Promise<string> {
+  const b = await benchmarks.create({ key: skill.key, name, from: 'import', status: 'new', side: skill.side, slow: 1, camera: 'unsure' });
+  await keepVideo(b.id, blob);
+  return b.id;
+}
+/** One of your own clips as the example. It gets its own copy, so the clip can go. */
+export async function benchmarkFrom(clip: Clip, name: string): Promise<string> {
+  const { key, side, heightCm, slow, mark, fps, fixed, ball, poster, result } = clip;
+  const [blob, track] = await Promise.all([videoOf(clip.id), trackOf(clip.id)]);
+  const b = await benchmarks.create({ key, name, from: 'clip', status: 'done', side, heightCm, slow, mark, fps, fixed, ball, poster, result, camera: 'still' });
+  if (blob) await keepVideo(b.id, blob);
+  if (track) await saveTrack(b.id, track);
+  return b.id;
+}
+/** Without room for the video there is no benchmark either. */
+async function keepVideo(id: string, blob: Blob): Promise<void> {
+  try { await videos().put({ id, blob, size: blob.size }); } catch (e) { await moduleTable<Benchmark>(MODULE, 'benchmarks').delete(id); throw e; }
+}
 export const saveTrack = (id: string, track: Track) => tracks().put({ id, track });
 
 /** Judges a clip again after something about it changed: an answer, a moment, the ball. */
@@ -104,31 +151,49 @@ export async function rejudge(tech: Technique, clip: Clip, change: Partial<Pick<
   return result;
 }
 
-/** At every start: clips judged by older rules are judged again, so that scores can be compared. */
-export async function judgeAgain(): Promise<void> {
-  const old = (await clips.list()).filter((c) => c.status === 'done' && c.result && c.result.rules !== RULES);
-  if (!old.length) return;
-  const sports = await allSports();
-  for (const c of old) { const found = techniqueOf(sports, c.key); if (found) await rejudge(found.tech, c); }
+type Settable = 'fixed' | 'mark' | 'slow' | 'fps' | 'poster' | 'side' | 'heightCm' | 'direction' | 'camera' | 'cut' | 'ball';
+/** Judges a benchmark again, with only what its video can tell. */
+export async function judgeBenchmark(tech: Technique, old: Benchmark, aim?: string, change: Partial<Pick<Benchmark, Settable>> = {}): Promise<Analysis> {
+  const b = { ...old, ...change };
+  // Corrected moments are real seconds, so they move with the speed.
+  if ('slow' in change && !('fixed' in change) && b.fixed) b.fixed = Object.fromEntries(Object.entries(b.fixed).map(([k, t]) => [k, (t * (old.slow ?? 1)) / (b.slow ?? 1)]));
+  const result = analyse(tech, await trackOf(b.id), {
+    ...b, mark: b.mark ?? 0, aim, heightCm: b.heightCm ?? SOME_HEIGHT,
+    foreign: b.from === 'import' ? { moving: b.camera !== 'still', noSlow: b.slow === undefined, noHeight: b.heightCm === undefined } : undefined,
+  });
+  await benchmarks.update(b.id, { ...change, fixed: b.fixed, status: 'done', result });
+  return result;
 }
 
-export async function videoRoom(): Promise<{ count: number; bytes: number }> {
-  let count = 0; let bytes = 0;
-  await videos().each((v) => { count++; bytes += v.size; });
-  return { count, bytes };
+/** At every start: what was judged by older rules is judged again, so that scores can be compared. */
+export async function judgeAgain(): Promise<void> {
+  const old = <T extends Clip | Benchmark>(list: T[]) => list.filter((c) => c.status === 'done' && c.result && c.result.rules !== RULES);
+  const [mine, models] = [old(await clips.list()), old(await benchmarks.list())];
+  if (!mine.length && !models.length) return;
+  const sports = await allSports();
+  for (const c of mine) { const found = techniqueOf(sports, c.key); if (found) await rejudge(found.tech, c); }
+  for (const b of models) { const found = techniqueOf(sports, b.key); if (found) await judgeBenchmark(found.tech, b, (await skillFor(b.key))?.aim); }
 }
-/** Removes videos for good and keeps the results. */
-export async function dropVideos(olderThanDays: number): Promise<number> {
+
+export async function videoRoom(): Promise<{ count: number; bytes: number; /** How many of them are benchmarks. */ models: number }> {
+  let count = 0; let bytes = 0; let models = 0;
+  const ids = new Set((await benchmarks.list()).map((b) => b.id));
+  await videos().each((v) => { count++; bytes += v.size; if (ids.has(v.id)) models++; });
+  return { count, bytes, models };
+}
+/** Removes videos for good and keeps the results. Benchmarks only when asked for: they are meant to stay. */
+export async function dropVideos(olderThanDays: number, of: 'clips' | 'benchmarks' = 'clips'): Promise<number> {
   const before = Date.now() - olderThanDays * 86_400_000;
-  const ids = (await clips.list()).filter((c) => c.createdAt < before && c.status === 'done').map((c) => c.id);
+  const list: (Clip | Benchmark)[] = await (of === 'clips' ? clips : benchmarks).list();
+  const ids = list.filter((c) => c.createdAt < before && c.status === 'done').map((c) => c.id);
   const there = (await videos().bulkGet(ids)).flatMap((v) => (v ? [v.id] : []));
   await videos().bulkDelete(there);
   return there.length;
 }
 /** At every start: what was deleted more than 30 days ago goes for good, with its video. */
 export async function tidy(): Promise<void> {
-  await Promise.all([clips, sessions, results, own, skills].map((r) => r.purge()));
-  const ids = new Set(await moduleTable<Clip>(MODULE, 'clips').toCollection().primaryKeys());
+  await Promise.all([clips, benchmarks, sessions, results, own, skills].map((r) => r.purge()));
+  const ids = new Set((await Promise.all(['clips', 'benchmarks'].map((t) => moduleTable<Stored>(MODULE, t).toCollection().primaryKeys()))).flat());
   for (const table of [videos(), tracks()]) {
     const lost = (await table.toCollection().primaryKeys()).filter((id) => !ids.has(id));
     if (lost.length) await table.bulkDelete(lost);

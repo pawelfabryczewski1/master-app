@@ -22,6 +22,10 @@ These need real devices, so no automated test covers them.
 - [ ] The marked moment of the hit is right. If not, move it and see the numbers change.
 - [ ] Does the advice match what a coach says about the same kick?
 - [ ] Volleyball, one real clip each of jump serve, forearm pass, overhead set and spike: the lines follow the body in the air, take-off and landing are at the right pictures, and the advice fits.
+- [ ] Film tab → **Add a benchmark video**: one real video with several people and one where the camera follows. The boxes are around the right people, the lines stay on the chosen one, also when others pass. Note how long it takes.
+- [ ] A video that switches to another view: the app says so, and the lines stop there.
+- [ ] **Compare with a benchmark**: both videos follow the slider without long delays, in all three views. Play runs smoothly enough.
+- [ ] Do the three biggest differences match what a coach sees?
 - [ ] Airplane mode, after one analysis: another clip can still be analysed.
 - [ ] A training session: beeps, voice, and the screen stays awake.
 
