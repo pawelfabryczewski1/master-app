@@ -13,6 +13,7 @@ import { w } from '../texts';
 import { Card, Page, field, label, primary, secondary } from '../ui/bits';
 import { FollowFlow } from '../ui/FollowFlow';
 import { Replay, type ReplayHandle } from '../ui/Replay';
+import { useBallSearch } from '../ui/useBallSearch';
 import { useSkill, type SkillData } from '../useSkill';
 
 const m = w.model;
@@ -74,14 +75,15 @@ function Prepare({ data, b, blob, onDone }: { data: SkillData; b: Benchmark; blo
   const at = useRef(b.mark ?? 0);
   const remove = useDelete(b);
   if (follow !== undefined && blob) {
-    return <FollowFlow blob={blob} tech={tech} side={facts.side} heightCm={facts.heightCm ?? SOME_HEIGHT} mark={follow} slow={facts.slow} back={() => { setMark(follow); setFollow(undefined); }} onDone={async (r) => {
+    return <FollowFlow blob={blob} tech={tech} side={facts.side} heightCm={facts.heightCm ?? SOME_HEIGHT} mark={follow} slow={facts.slow} onStep={(step) => benchmarks.update(b.id, { step })} back={() => { setMark(follow); setFollow(undefined); }} onDone={async (r) => {
       await saveTrack(b.id, r.track);
-      await judgeBenchmark(tech, b, data.skill?.aim, { ...facts, mark: follow, fps: r.track.fps, poster: r.poster, camera: r.moving ? 'moving' : 'still', cut: r.cut, ball: r.ball, fixed: undefined, direction: undefined });
+      await judgeBenchmark(tech, b, data.skill?.aim, { ...facts, mark: r.mark, fps: r.track.fps, poster: r.poster, camera: r.moving ? 'moving' : 'still', cut: r.cut, ball: undefined, step: tech.ball?.find && !r.moving && facts.slow !== undefined ? 'next' : undefined, fixed: undefined, direction: undefined });
       onDone();
     }} />;
   }
   return (
     <Page back={tech.name} backTo={pathOf(b.key, 'film')} title={m.prepare(tech.hit)} sub={m.prepareHelp}>
+      {b.step === 'body' && <Card><p role="alert" className="font-bold">{w.clip.cutOff}</p><p className="text-muted">{w.clip.cutOffText}</p></Card>}
       <Name b={b} />
       {blob ? <Replay blob={blob} simple fps={b.fps} hit={mark} onTime={(x) => { at.current = x; }} /> : <p>{w.clip.noVideo}</p>}
       <About data={data} value={facts} onChange={(f) => setFacts({ ...facts, ...f })} />
@@ -98,6 +100,7 @@ function Ready({ data, b, blob, track, onRedo }: { data: SkillData; b: Benchmark
   const { tech } = data;
   const player = useRef<ReplayHandle>(null);
   const remove = useDelete(b);
+  const search = useBallSearch(tech, b, blob, benchmarks, (x, ball) => judgeBenchmark(tech, x, data.skill?.aim, { step: undefined, ball }));
   const at = useMemo(() => momentsIn(b), [b]);
   const [now, setNow] = useState(at.hit);
   const [picked, setPicked] = useState('hit');
@@ -112,6 +115,8 @@ function Ready({ data, b, blob, track, onRedo }: { data: SkillData; b: Benchmark
       {b.cut && <p role="alert" className="rounded-2xl bg-surface p-3"><strong className="text-notice">! </strong>{m.cut} <span className="text-muted">{m.cutHelp}</span></p>}
       {problem && <Card><p role="alert" className="text-lg font-bold">{m.problem[problem][0]}</p><p className="mt-1 text-muted">{m.problem[problem][1]}</p>{onRedo && <button type="button" onClick={onRedo} className={`${secondary} mt-3`}>{m.again}</button>}</Card>}
       {mine ? <Link to={`/sports/clips/${mine.id}/compare?with=${b.id}`} className={primary}>{m.compare}</Link> : <p className="text-muted">{m.needClip}</p>}
+      {search.done !== undefined && <p role="status" className="text-sm text-muted">{w.clip.ballSearch}</p>}
+      {search.cut && !b.ball && blob && <p className="text-sm text-muted">{w.clip.ballCut} <button type="button" className="min-h-11 font-semibold text-accent" onClick={() => void benchmarks.update(b.id, { step: 'next' })}>{w.clip.ballSearchAgain}</button></p>}
       {(blob || track) && <section>
         <h2 className={label}>{m.moments}</h2>
         <p className="mt-1 mb-2 text-sm text-muted">{m.momentsHelp}</p>

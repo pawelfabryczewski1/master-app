@@ -16,6 +16,7 @@ These need real devices, so no automated test covers them.
 ## Filming and analysis (10 minutes, on grass or in the hall)
 - [ ] Sports → Soccer → Goal kick → **Film yourself**: the camera opens, also from the home screen icon. Filming stops by itself.
 - [ ] **Analyse**: note how long it takes. The lines follow your body, also in the fast part of the swing.
+- [ ] **Analyse** without touching the slider: there is a score, first from the body, and a few seconds later with the ball. If there is none, send a picture of the screen: it says why.
 - [ ] **Choose a video** with a clip from the Camera app at 60 pictures per second, and with a slow-motion clip. The number of pictures and the slow-motion setting are right.
 - [ ] The replay shows the video, not only the lines, also in battery saver mode (then after a tap on **Show the video**).
 - [ ] The blue rings are on the ball. **Mark again**: the enlarged picture moves with the finger, and the ring is easy to put on the ball.

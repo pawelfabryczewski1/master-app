@@ -1,23 +1,25 @@
 // Looks for the ball around the hit, on this device. Model: EfficientDet-Lite2 from Google's MediaPipe (Apache-2.0).
 import type { ObjectDetector } from '@mediapipe/tasks-vision';
-import loaderUrl from '@mediapipe/tasks-vision/vision_wasm_internal.js?url';
-import wasmUrl from '@mediapipe/tasks-vision/vision_wasm_internal.wasm?url';
 import type { Technique } from '../types';
 import { findFlight, type Seen } from './ball';
 import { Motion } from './motion';
 import type { BallMarks } from './score';
 import type { Track } from './track';
 import { openVideo, seek } from './video';
+import { modelPath, program, surface } from './vision.browser';
 
 /** Side of the piece of the picture that the model looks at, in pixels. */
 const PIECE = 448;
 /** Real seconds around the mark, and the most pictures looked at. */
 const [BEFORE, AFTER, MOST] = [0.2, 0.42, 40];
+/** Milliseconds. On a slow phone the search ends here and works with what it has seen. */
+const LONGEST = 30_000;
 
-async function start(): Promise<ObjectDetector> {
+async function start(canvas: HTMLCanvasElement): Promise<ObjectDetector> {
   const { ObjectDetector: D } = await import('@mediapipe/tasks-vision');
-  return D.createFromOptions({ wasmLoaderPath: loaderUrl, wasmBinaryPath: wasmUrl }, {
-    baseOptions: { modelAssetPath: `${import.meta.env.BASE_URL}vision/ball_detector.tflite`, delegate: 'CPU' },
+  return D.createFromOptions(program, {
+    canvas,
+    baseOptions: { modelAssetPath: modelPath('ball_detector.tflite'), delegate: 'CPU' },
     runningMode: 'IMAGE', scoreThreshold: 0.12, categoryAllowlist: ['sports ball'], maxResults: 4,
   });
 }
@@ -28,9 +30,10 @@ export async function findBall(blob: Blob, tech: Technique, track: Track, o: { m
   const m = new Motion(track, { ...o, forward: tech.motion.forward });
   const hand = (t: number) => m.pixel(`main.${tech.motion!.hitJoint}`, t / o.slow);
   const { video, close } = await openVideo(blob);
+  const gl = surface();
   let model: ObjectDetector | undefined;
   try {
-    model = await start();
+    model = await start(gl.canvas);
     const [w, h] = [video.videoWidth, video.videoHeight];
     const side = Math.min(Math.max(w, h), m.metre * m.height * 1.9);
     const canvas = document.createElement('canvas');
@@ -40,7 +43,8 @@ export async function findBall(blob: Blob, tech: Technique, track: Track, o: { m
     const step = Math.max(1 / track.fps, (to - from) / MOST);
     const seen: Seen[] = [];
     let last = -1;
-    for (let t = from + step / 2; t < to; t += step) {
+    const end = Date.now() + LONGEST;
+    for (let t = from + step / 2; t < to && Date.now() < end; t += step) {
       o.signal.throwIfAborted();
       const real = await seek(video, t);
       if (real <= last + 1e-4) continue;
@@ -64,5 +68,5 @@ export async function findBall(blob: Blob, tech: Technique, track: Track, o: { m
     }
     const found = findFlight(seen, { metre: m.metre, direction: m.direction, diameterCm: tech.ball.diameterCm, hand, head: (t) => m.pixel('nose', t / o.slow), hips: (t) => m.pixel('main.hip', t / o.slow), mark: o.mark, slow: o.slow, width: w, height: h });
     return found && { ...found, auto: true };
-  } finally { model?.close(); close(); }
+  } finally { model?.close(); gl.free(); close(); }
 }

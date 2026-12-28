@@ -38,6 +38,11 @@ export interface Clip extends Stored {
   fixed?: Record<string, number>;
   ball?: BallMarks;
   answers?: Record<string, Answer>;
+  /**
+   * Where the analysis is: `body` and `ball` while the app works on them, `next` when the search for the ball waits.
+   * Still `body` or `ball` later means that it was cut off, for example because the phone ran out of memory.
+   */
+  step?: 'body' | 'next' | 'ball';
   result?: Analysis;
 }
 /** A video to compare with, for example of a professional. Never counted as one's own progress. */
@@ -54,6 +59,8 @@ export interface Benchmark extends Stored {
   camera: 'still' | 'moving' | 'unsure';
   /** The view changes somewhere near the marked moment. */
   cut?: boolean;
+  /** As in a clip. */
+  step?: Clip['step'];
   /** Seconds of the video. */
   mark?: number;
   fps?: number;
@@ -144,14 +151,14 @@ async function keepVideo(id: string, blob: Blob): Promise<void> {
 export const saveTrack = (id: string, track: Track) => tracks().put({ id, track });
 
 /** Judges a clip again after something about it changed: an answer, a moment, the ball. */
-export async function rejudge(tech: Technique, clip: Clip, change: Partial<Pick<Clip, 'fixed' | 'ball' | 'answers' | 'mark' | 'slow' | 'fps' | 'poster'>> = {}): Promise<Analysis> {
+export async function rejudge(tech: Technique, clip: Clip, change: Partial<Pick<Clip, 'fixed' | 'ball' | 'answers' | 'mark' | 'slow' | 'fps' | 'poster' | 'step'>> = {}): Promise<Analysis> {
   const c = { ...clip, ...change };
   const result = analyse(tech, await trackOf(clip.id), { ...c, mark: c.mark ?? 0 });
   await clips.update(clip.id, { ...change, status: 'done', result });
   return result;
 }
 
-type Settable = 'fixed' | 'mark' | 'slow' | 'fps' | 'poster' | 'side' | 'heightCm' | 'direction' | 'camera' | 'cut' | 'ball';
+type Settable = 'fixed' | 'mark' | 'slow' | 'fps' | 'poster' | 'side' | 'heightCm' | 'direction' | 'camera' | 'cut' | 'ball' | 'step';
 /** Judges a benchmark again, with only what its video can tell. */
 export async function judgeBenchmark(tech: Technique, old: Benchmark, aim?: string, change: Partial<Pick<Benchmark, Settable>> = {}): Promise<Analysis> {
   const b = { ...old, ...change };
