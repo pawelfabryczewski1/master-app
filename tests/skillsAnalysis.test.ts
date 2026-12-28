@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MODEL_POINTS, pack, untangle, LIMBS, type Track } from '../src/skills/analysis/track';
 import { Motion } from '../src/skills/analysis/motion';
+import { locateHit } from '../src/skills/analysis/locate';
 import { analyse, carry, points, type Judge } from '../src/skills/analysis/score';
 import { SPORTS, packProblems } from '../src/skills/packs';
 import { floatServe } from '../src/skills/packs/floatServe';
@@ -59,6 +60,20 @@ describe.each([['goal kick', goalKick], ['float serve', floatServe], ['jump serv
   it.skipIf(tech.motion!.hitBy === 'mark')('finds the hit although the mark is a little off', () => {
     const a = judge(tech, { noise: 1.5 }, { mark: -tech.demo![0].t + 0.1 });
     expect(Math.abs(a.moments.hit + tech.demo![0].t)).toBeLessThan(0.05);
+  });
+  it.skipIf(tech.motion!.hitBy === 'mark')('finds the hit in the whole clip, wherever the mark is, with few pictures', () => {
+    for (const slow of [1, 4]) {
+      const f = film(tech, { fps: 20, noise: 1.5, slow });
+      const end = f.track.frames.at(-1)!.t;
+      for (const mark of [0, end / 2, end]) {
+        const hit = locateHit(tech, f.track, { heightCm: 180, side: 'right', slow, mark })!;
+        expect(Math.abs(hit - f.mark) / slow, `mark ${mark}`).toBeLessThan(0.2);
+      }
+    }
+  });
+  it('finds no hit in another movement', () => {
+    const f = film(tech === goalKick ? floatServe : goalKick);
+    expect(locateHit(tech, f.track, { heightCm: 180, side: 'right', mark: f.mark })).toBeUndefined();
   });
   it('measures the same from the other side, for left-handers, and in slow motion', () => {
     const a = judge(tech);

@@ -11,7 +11,7 @@ Nothing else changes: the screens, Today, sessions, progress and the TV read the
 | `film` | Tips for the camera, and how many seconds around the hit are analysed |
 | `parts` | The parts of the movement, each with its own score |
 | `motion.forward` | How to tell which way is forward: the run-up (`travel`) or the feet |
-| `motion.hitJoint`, `hitBy`, `minSpeed` | How to find the exact moment of the hit near the person's mark. `whip` suits arms that are up before they swing |
+| `motion.hitJoint`, `hitBy`, `minSpeed` | How the app finds the hit in the clip (`locate.ts` first, then exactly in `score.ts`). `whip` suits arms that are up before they swing |
 | `motion.hitBy: 'mark'` | For calm movements without a fastest or highest point: the person's mark is the exact moment |
 | `motion.looksRight` | A rough look whether it is this technique at all. If not, there is no score |
 | `motion.moments` | Other key moments, found relative to the hit |

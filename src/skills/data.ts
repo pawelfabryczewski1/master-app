@@ -34,6 +34,11 @@ export interface Clip extends Stored {
   fixed?: Record<string, number>;
   ball?: BallMarks;
   answers?: Record<string, Answer>;
+  /**
+   * Where the analysis is: `body` and `ball` while the app works on them, `next` when the search for the ball waits.
+   * Still `body` or `ball` later means that it was cut off, for example because the phone ran out of memory.
+   */
+  step?: 'body' | 'next' | 'ball';
   result?: Analysis;
 }
 export interface Session extends Stored {
@@ -97,7 +102,7 @@ export async function addClip(skill: Skill, heightCm: number, blob: Blob): Promi
 export const saveTrack = (id: string, track: Track) => tracks().put({ id, track });
 
 /** Judges a clip again after something about it changed: an answer, a moment, the ball. */
-export async function rejudge(tech: Technique, clip: Clip, change: Partial<Pick<Clip, 'fixed' | 'ball' | 'answers' | 'mark' | 'slow' | 'fps' | 'poster'>> = {}): Promise<Analysis> {
+export async function rejudge(tech: Technique, clip: Clip, change: Partial<Pick<Clip, 'fixed' | 'ball' | 'answers' | 'mark' | 'slow' | 'fps' | 'poster' | 'step'>> = {}): Promise<Analysis> {
   const c = { ...clip, ...change };
   const result = analyse(tech, await trackOf(clip.id), { ...c, mark: c.mark ?? 0 });
   await clips.update(clip.id, { ...change, status: 'done', result });
