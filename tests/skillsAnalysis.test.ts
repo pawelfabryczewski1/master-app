@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { MODEL_POINTS, pack, untangle, LIMBS, type Track } from '../src/skills/analysis/track';
+import { MODEL_POINTS, pack, pointOf, untangle, LIMBS, type Track } from '../src/skills/analysis/track';
 import { Motion } from '../src/skills/analysis/motion';
-import { locateHit } from '../src/skills/analysis/locate';
+import { locateHit, thinned } from '../src/skills/analysis/locate';
 import { analyse, carry, points, type Judge } from '../src/skills/analysis/score';
 import { SPORTS, packProblems } from '../src/skills/packs';
 import { floatServe } from '../src/skills/packs/floatServe';
@@ -11,33 +11,9 @@ import { jumpServe } from '../src/skills/packs/jumpServe';
 import { overheadSet } from '../src/skills/packs/overheadSet';
 import { spike } from '../src/skills/packs/spike';
 import type { Technique } from '../src/skills/types';
-import { bodyAt, type Pose } from '../src/skills/ui/figure';
+import type { Pose } from '../src/skills/ui/figure';
+import { film, H, PX, type Film } from './helpers/film';
 
-const [W, H, PX] = [1920, 1080, 420];
-interface Film { fps?: number; side?: 'left' | 'right'; mirrored?: boolean; noise?: number; change?: (p: Pose) => Pose; from?: number; to?: number; slow?: number; size?: number }
-/** Films the drawn figure of a pack, as the model would see it. The hit is at `mark` seconds. */
-function film(tech: Technique, o: Film = {}): { track: Track; mark: number; at: (x: number, y: number) => { x: number; y: number } } {
-  const { fps = 60, side = 'right', mirrored = false, noise = 0, change = (p) => p, slow = 1, size = 1 } = o;
-  const poses = tech.demo!.map(change);
-  const from = o.from ?? poses[0].t; const to = o.to ?? 0.6;
-  let seed = 7;
-  const shake = () => { seed = (seed * 16807) % 2147483647; return ((seed / 2147483647) - 0.5) * 2 * noise; };
-  const at = (x: number, y: number) => ({ x: (W * 0.72 + x * PX * size) / W, y: (H * 0.9 - y * PX * size) / H });
-  const place = (p: { x: number; y: number }) => { const q = at(p.x, p.y); return { x: (mirrored ? 1 - q.x : q.x) + shake() / W, y: q.y + shake() / H, visibility: 0.9 }; };
-  const frames = [];
-  for (let i = 0; i / fps <= to - from; i++) {
-    const b = bodyAt(poses, from + i / fps);
-    const all = Array.from({ length: 33 }, () => ({ x: 0, y: 0, visibility: 0 }));
-    all[0] = place(b.nose);
-    LIMBS.forEach((l, k) => {
-      const [left, right] = [MODEL_POINTS[1 + k * 2], MODEL_POINTS[2 + k * 2]];
-      all[side === 'left' ? left : right] = place(b[`main.${l}`]);
-      all[side === 'left' ? right : left] = place(b[`other.${l}`]);
-    });
-    frames.push({ t: (i / fps) * slow, p: pack(all) });
-  }
-  return { track: { width: W, height: H, fps: fps / slow, frames }, mark: -from * slow, at };
-}
 const judge = (tech: Technique, o: Film = {}, more: Partial<Judge> = {}) => {
   const f = film(tech, o);
   return analyse(tech, f.track, { heightCm: 180, side: o.side ?? 'right', mark: f.mark, aim: tech.aims?.[0].id, slow: o.slow, ...more });
@@ -70,6 +46,15 @@ describe.each([['goal kick', goalKick], ['float serve', floatServe], ['jump serv
         expect(Math.abs(hit - f.mark) / slow, `mark ${mark}`).toBeLessThan(0.2);
       }
     }
+  });
+  it.skipIf(tech.motion!.hitBy === 'mark')('finds it also when one picture of many has the foot in the wrong place', () => {
+    const f = film(tech, { fps: 60 });
+    const foot = pointOf(tech.motion!.hitJoint, 'right');
+    const wrong = f.track.frames.findIndex((x) => x.t > f.mark + 0.4);
+    const frames = f.track.frames.map((x, i) => (i === wrong && x.p ? { ...x, p: x.p.map((v, k) => (k === foot * 3 ? v + 0.1 : v)) } : x));
+    const track = thinned({ ...f.track, frames }, 1);
+    expect(track.frames.length).toBe(Math.ceil(frames.length / 3));
+    expect(Math.abs(locateHit(tech, track, { heightCm: 180, side: 'right', mark: f.mark })! - f.mark)).toBeLessThan(0.2);
   });
   it('finds no hit in another movement', () => {
     const f = film(tech === goalKick ? floatServe : goalKick);

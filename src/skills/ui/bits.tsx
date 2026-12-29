@@ -10,13 +10,13 @@ export const field = 'min-h-12 w-full rounded-xl border border-line bg-bg px-3 t
 export const label = 'text-sm font-bold tracking-wide text-muted uppercase';
 
 /** A detail screen: the way back, a title, then the content. */
-export function Page({ back, backTo, title, sub, right, children, footer }: { back: string; backTo: string; title: string; sub?: string; right?: ReactNode; children: ReactNode; footer?: ReactNode }) {
+export function Page({ back, backTo, onBack, title, sub, right, children, footer }: { back: string; backTo?: string; /** Instead of an address. */ onBack?: () => void; title: string; sub?: string; right?: ReactNode; children: ReactNode; footer?: ReactNode }) {
   const go = useNavigate();
   return (
     <div className="flex h-full flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-10">
         <div className="mx-auto max-w-2xl">
-          <div className="pt-safe flex items-center justify-between"><button type="button" onClick={() => go(backTo)} className="flex min-h-12 items-center pr-4 font-semibold text-accent">{w.back(back)}</button>{right}</div>
+          <div className="pt-safe flex items-center justify-between"><button type="button" onClick={() => (onBack ? onBack() : go(backTo!))} className="flex min-h-12 items-center pr-4 font-semibold text-accent">{w.back(back)}</button>{right}</div>
           <h1 className="text-2xl leading-tight font-bold break-words">{title}</h1>
           {sub && <p className="mt-1 text-muted">{sub}</p>}
           <div className="mt-4 space-y-6">{children}</div>

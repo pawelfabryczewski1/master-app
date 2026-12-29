@@ -13,7 +13,7 @@ export const SPORTS: Sport[] = [
 ];
 
 /** Used in addresses such as /sports/clips/…, so no sport may have them. */
-export const RESERVED = ['clips', 'sessions', 'tests', 'record', 'new', 'edit'];
+export const RESERVED = ['clips', 'benchmarks', 'sessions', 'tests', 'record', 'new', 'edit'];
 
 /** Mistakes in a pack that types can't catch; a test stops the build when there are any. */
 export function packProblems(sports: Sport[]): string[] {

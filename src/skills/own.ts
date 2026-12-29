@@ -10,6 +10,8 @@ export interface OwnTechnique extends Stored {
   /** A built-in sport's id, or one made from the name of a new sport. */
   sport: string; sportName: string; name: string;
   parts: { name: string; question: string }[];
+  /** Up to four, for comparing with a benchmark. */
+  moments?: { id: string; label: string }[];
 }
 export const own = repo<OwnTechnique>('skills', 'own');
 
@@ -27,7 +29,7 @@ export function toTechnique(row: OwnTechnique): Technique {
   return {
     id: ownId(row), name: row.name, about: o.about, hit: o.hit, sideQuestion: o.sideQuestion, sideNames: o.sideNames,
     film: { before: 2, after: 1.5, tips: o.tips },
-    parts,
+    parts, moments: row.moments,
     questions: row.parts.map((p, i) => ({ id: `q${i + 1}`, part: `p${i + 1}`, text: p.question, fix: o.fix(p.name) })),
     drills: [
       { id: 'warm', part: 'warmup', ...o.warm, gear: o.noGear, places: PLACES, sets: 2, seconds: 60, rest: 15 },

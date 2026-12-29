@@ -6,6 +6,14 @@ import type { Track } from './track';
 /** The first moments of a clip: the body tracking still settles, and a hit there has no run-up to judge. */
 const SETTLE = 0.4;
 
+/** Real pictures per second that are enough to find the hit. With more, one wrongly placed foot looks like the fastest moment. */
+export const LOOK = 20;
+/** The same track with about that many pictures. */
+export function thinned(track: Track, slow: number): Track {
+  const every = Math.max(1, Math.round((track.fps * slow) / LOOK));
+  return every === 1 ? track : { ...track, fps: track.fps / every, frames: track.frames.filter((_, i) => i % every === 0) };
+}
+
 /** Seconds of the video. Undefined when nothing looks like the technique, or when it has no fast moment to look for. */
 export function locateHit(tech: Technique, track: Track, o: Omit<MotionOptions, 'forward'> & { mark: number }): number | undefined {
   const rules = tech.motion;

@@ -4,7 +4,7 @@ Master your sport, one skill at a time: film a technique, see what to improve, t
 
 This repository is also a **base for further apps**: everything general is in `src/core`, everything that makes it MasterApp is in `src/app` and `src/skills`.
 
-First techniques: the goalkeeper's **goal kick** (soccer) and, for volleyball, the **float serve, jump serve, forearm pass, overhead set and spike**. People can add their own technique in any sport. Videos are analysed on the phone and never uploaded.
+First techniques: the goalkeeper's **goal kick** (soccer) and, for volleyball, the **float serve, jump serve, forearm pass, overhead set and spike**. People can add their own technique in any sport. Videos are analysed on the phone and never uploaded. A clip can be compared with a **benchmark**: a video of someone else, for example a professional, or your own best try.
 
 - App: https://pawelfabryczewski1.github.io/master-app/
 - TV page: https://pawelfabryczewski1.github.io/master-app/tv/
@@ -23,7 +23,7 @@ The database tests need PostgreSQL: `TEST_PG=postgres://user:password@localhost:
 |---|---|
 | `src/core` | The base: start, navigation, Today, Settings, themes, data, backup, TV, accounts. Knows no app name and no sport; a test stops the build otherwise |
 | `src/app` | This app: name, logo, texts, list of modules |
-| `src/skills` | The training module: sports, techniques, filming, analysis, sessions, tests, progress. One file per technique in `packs` |
+| `src/skills` | The training module: sports, techniques, filming, analysis, benchmarks, sessions, tests, progress. One file per technique in `packs` |
 | `public/vision` | The body tracking model |
 | `dev/testModule.tsx` | A sample module that uses every connection. Copy it to begin a real one |
 | `supabase` | Accounts: database rules and one server function. Not in use until accounts are switched on |

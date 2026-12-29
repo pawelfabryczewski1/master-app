@@ -16,6 +16,7 @@ Nothing else changes: the screens, Today, sessions, progress and the TV read the
 | `motion.looksRight` | A rough look whether it is this technique at all. If not, there is no score |
 | `motion.moments` | Other key moments, found relative to the hit |
 | `motion.measures` | A number with a good range and a limit (one per aim if needed), and what to say when it is low, right or high |
+| `measures[].needs` | Only when the unit doesn't tell: what a benchmark video must show for this number. `angle` (° ), `length` (cm, % of height: still camera), `time` (s: known slow motion), `speed` (m/s: all of it) |
 | `ball.find` | The app looks for the ball after the hit. For techniques where it flies forward and away |
 | `ball: true` in a measure | Uses the speed of the ball (`m.flight`). Without a ball it is left out and the person is told |
 | `questions` | What a camera can't see |
@@ -28,5 +29,7 @@ Nothing else changes: the screens, Today, sessions, progress and the TV read the
 Techniques hit in a jump share `jumpHit.ts`: run-up, jump, arm swing, contact, landing, their drills and the drawn body. `Motion` knows `inAir`, `takeoff` and `landing`, and a drawn pose with `air` flies.
 
 Without `motion` a technique still works: the score then comes from the questions alone.
+
+Comparing with a benchmark works for every technique without extra code. With `measures`, the ranges decide which differences matter. Without them, people name up to four moments themselves and see differences in posture, never better or worse.
 
 Note in the file where the ranges come from, and have a coach check them.

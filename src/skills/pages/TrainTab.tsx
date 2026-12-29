@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Choice } from '../../core/ui/controls';
 import { Sheet } from '../../core/ui/Sheet';
 import { unlockAudio } from '../../core/cues/audio';
@@ -19,7 +19,10 @@ export function TrainTab({ data }: { data: SkillData }) {
   const { tech, clips, sessions: past } = data;
   const go = useNavigate();
   const auto = focusOf(tech, clips, past);
-  const [picked, setPicked] = useState<string>();
+  const [query] = useSearchParams();
+  // From a comparison: the part that differs most.
+  const wanted = query.get('part');
+  const [picked, setPicked] = useState(tech.parts.find((p) => p.id === wanted)?.id);
   const [place, setPlace] = useState<Place>(() => (local.get('place') as Place | null) ?? 'field');
   const [length, setLength] = useState<'full' | 'short'>('full');
   const [open, setOpen] = useState<Drill>();

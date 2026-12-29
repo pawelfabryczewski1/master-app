@@ -85,15 +85,16 @@ export function useTrainingSummary() {
 export function TrainingSettings() {
   const p = useLiveQuery(person, []);
   const room = useLiveQuery(videoRoom, []);
-  const [asking, setAsking] = useState<number>();
-  const drop = async () => { const n = await dropVideos(asking!); setAsking(undefined); toast(w.settings.dropped(n)); };
+  const [asking, setAsking] = useState<{ days: number; of: 'clips' | 'benchmarks' }>();
+  const drop = async () => { const n = await dropVideos(asking!.days, asking!.of); setAsking(undefined); toast(w.settings.dropped(n)); };
   const btn = 'min-h-12 w-full rounded-xl bg-surface-2 px-3 font-semibold';
   return (
     <div className="space-y-3 px-4">
       {p && <Stepper label={w.setup.height} value={p.heightCm} min={100} max={230} format={w.setup.cm} onChange={(heightCm) => void people.update(p.id, { heightCm })} />}
       {p && <div><Choice<ScoreView> label={w.settings.scores} value={p.scoreView ?? 'bars'} options={[['bars', w.settings.scoreViews.bars], ['shape', w.settings.scoreViews.shape]]} onChange={(scoreView) => void people.update(p.id, { scoreView })} /><p className="mt-1 text-sm text-muted">{w.settings.scoresHelp}</p></div>}
       <p className="text-sm text-muted">{room && w.settings.videos(room.count, size(room.bytes))} {w.film.private}</p>
-      {!!room?.count && <><button type="button" className={btn} onClick={() => setAsking(30)}>{w.settings.drop}</button><button type="button" className={btn} onClick={() => setAsking(0)}>{w.settings.dropAll}</button></>}
+      {!!room?.count && <><button type="button" className={btn} onClick={() => setAsking({ days: 30, of: 'clips' })}>{w.settings.drop}</button><button type="button" className={btn} onClick={() => setAsking({ days: 0, of: 'clips' })}>{w.settings.dropAll}</button></>}
+      {!!room?.models && <><p className="text-sm text-muted">{w.settings.benchmarks(room.models)}</p><button type="button" className={btn} onClick={() => setAsking({ days: 0, of: 'benchmarks' })}>{w.settings.dropBenchmarks}</button></>}
       {asking !== undefined && <ConfirmDialog title={w.settings.dropTitle} body={w.settings.dropText} confirmLabel={t.ui.delete} onCancel={() => setAsking(undefined)} onConfirm={() => void drop()} />}
     </div>
   );
